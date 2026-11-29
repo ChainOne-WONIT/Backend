@@ -1,0 +1,99 @@
+package wonit.chainone.backend.domain.order.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.global.common.BaseEntity;
+
+@Getter
+@Entity
+@Table(name = "orders", uniqueConstraints = {
+    @UniqueConstraint(columnNames = {"buyer_id", "order_number"})
+})
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Order extends BaseEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    @Column(name = "order_number", nullable = false)
+    private String orderNumber;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "buyer_id", nullable = false)
+    private Company buyer;
+
+    @Column(name = "item_name", nullable = false)
+    private String itemName;
+
+    @Column(name = "quantity", precision = 19, scale = 2)
+    private BigDecimal quantity;
+
+    @Column(name = "order_amount", nullable = false, precision = 19, scale = 2)
+    private BigDecimal orderAmount;
+
+    @Column(name = "delivery_due_date")
+    private LocalDate deliveryDueDate;
+
+    @Column(name = "delivery_location")
+    private String deliveryLocation;
+
+    @Column(name = "expected_payment_date")
+    private LocalDate expectedPaymentDate;
+
+    @Column(name = "order_status")
+    private String orderStatus;
+
+    @Column(name = "accepted_at")
+    private LocalDateTime acceptedAt;
+
+    @Column(name = "fully_paid_at")
+    private LocalDateTime fullyPaidAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id", nullable = false)
+    private Company supplier;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_order_id")
+    private Order parentOrder;
+
+    @Builder
+    public Order(
+            String orderNumber,
+            Company buyer,
+            String itemName,
+            BigDecimal quantity,
+            BigDecimal orderAmount,
+            LocalDate deliveryDueDate,
+            String deliveryLocation,
+            LocalDate expectedPaymentDate,
+            String orderStatus,
+            LocalDateTime acceptedAt,
+            LocalDateTime fullyPaidAt,
+            Company supplier,
+            Order parentOrder
+    ) {
+        this.orderNumber = orderNumber;
+        this.buyer = buyer;
+        this.itemName = itemName;
+        this.quantity = quantity;
+        this.orderAmount = orderAmount;
+        this.deliveryDueDate = deliveryDueDate;
+        this.deliveryLocation = deliveryLocation;
+        this.expectedPaymentDate = expectedPaymentDate;
+        this.orderStatus = orderStatus;
+        this.acceptedAt = acceptedAt;
+        this.fullyPaidAt = fullyPaidAt;
+        this.supplier = supplier;
+        this.parentOrder = parentOrder;
+    }
+}
+
