@@ -1,5 +1,9 @@
 package wonit.chainone.backend.domain.company.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -8,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
+import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
@@ -86,6 +91,71 @@ public class CreditInfoService {
 
         Grade latestGrade = findLatestGrades(List.of(saved)).get(companyId);
         return CreditInfoResponse.of(saved, latestGrade);
+    }
+
+    /**
+     * [R0320] 기업 심사 정보 수정 이력. log의 UPDATE_CREDIT_INFO 기록을 최근 순으로 돌려줍니다.
+     * 수정 내용은 log.target_id(수정으로 생긴 credit_info)와 같은 기업의 직전 credit_info를 비교해 만듭니다.
+     */
+    public List<CreditInfoLogResponse> getCreditInfoLogs(String companyName, String employeeName,
+                                                         String from, String to) {
+        LocalDate fromDate = parseDate(from);
+        LocalDate toDate = parseDate(to);
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new GeneralException(CreditInfoErrorCode.INVALID_LOG_DATE_RANGE);
+        }
+
+        List<Log> logs = logRepository.searchByActionType(
+                LogActionType.UPDATE_CREDIT_INFO,
+                isBlank(companyName) ? null : companyName.trim(),
+                isBlank(employeeName) ? null : employeeName.trim(),
+                fromDate == null ? null : fromDate.atStartOfDay(),
+                toDate == null ? null : toDate.plusDays(1).atStartOfDay());
+        if (logs.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<CreditInfo>> creditInfosByCompany = new HashMap<>();
+        List<Long> companyIds = logs.stream().map(log -> log.getCompany().getId()).distinct().toList();
+        for (CreditInfo creditInfo : creditInfoRepository.findByCompanyIdInOrderByIdAsc(companyIds)) {
+            creditInfosByCompany.computeIfAbsent(creditInfo.getCompany().getId(), id -> new ArrayList<>())
+                    .add(creditInfo);
+        }
+
+        return logs.stream()
+                .map(log -> toLogResponse(log, creditInfosByCompany.getOrDefault(log.getCompany().getId(), List.of())))
+                .toList();
+    }
+
+    private CreditInfoLogResponse toLogResponse(Log log, List<CreditInfo> companyCreditInfos) {
+        CreditInfo after = null;
+        CreditInfo before = null;
+        for (CreditInfo creditInfo : companyCreditInfos) {
+            if (creditInfo.getId().equals(log.getTargetId())) {
+                after = creditInfo;
+                break;
+            }
+            before = creditInfo;
+        }
+        return new CreditInfoLogResponse(
+                log.getId(),
+                log.getCreatedAt(),
+                log.getCompany().getId(),
+                log.getCompany().getCompanyName(),
+                log.getEmployee() == null ? null : log.getEmployee().getName(),
+                CreditInfoChangeFormatter.describe(after == null ? null : before, after),
+                log.getReason());
+    }
+
+    private LocalDate parseDate(String date) {
+        if (isBlank(date)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(date.trim());
+        } catch (DateTimeParseException e) {
+            throw new GeneralException(CreditInfoErrorCode.INVALID_LOG_DATE);
+        }
     }
 
     private CreditInfo nextCreditInfo(Company company, CreditInfo previous, CreditInfoUpdateRequest request) {

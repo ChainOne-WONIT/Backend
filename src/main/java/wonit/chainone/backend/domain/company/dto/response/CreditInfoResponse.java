@@ -38,7 +38,7 @@ public record CreditInfoResponse(
     }
 
     /** 부채비율(%) = 부채총계 ÷ 자본총계 × 100. 값이 없거나 자본총계가 0이면 null입니다. */
-    private static BigDecimal debtRatio(BigDecimal totalLiabilities, BigDecimal totalEquity) {
+    public static BigDecimal debtRatio(BigDecimal totalLiabilities, BigDecimal totalEquity) {
         if (totalLiabilities == null || totalEquity == null || totalEquity.signum() == 0) {
             return null;
         }
