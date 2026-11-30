@@ -76,6 +76,7 @@ public class SecurityConfig {
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/credit-infos").hasRole("REVIEWER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/companies/{companyId}/credit-infos").hasRole("REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))

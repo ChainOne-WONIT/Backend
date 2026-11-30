@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,4 +24,7 @@ public interface CreditInfoRepository extends JpaRepository<CreditInfo, Long> {
             ORDER BY company.id
             """)
     List<CreditInfo> findLatestByCompanyName(@Param("companyName") String companyName);
+
+    /** 기업의 가장 최근 credit_info 한 줄 */
+    Optional<CreditInfo> findTopByCompanyIdOrderByIdDesc(Long companyId);
 }
