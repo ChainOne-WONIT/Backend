@@ -35,6 +35,11 @@ public enum AuthErrorCode implements BaseErrorCode {
             HttpStatus.UNAUTHORIZED,
             "LOGIN_FAILED",
             "아이디 또는 비밀번호가 올바르지 않습니다."
+    ),
+    ACCOUNT_UNAVAILABLE(
+            HttpStatus.FORBIDDEN,
+            "ACCOUNT_UNAVAILABLE",
+            "로그인할 수 없는 계정입니다."
     );
 
     private final HttpStatus httpStatus;
