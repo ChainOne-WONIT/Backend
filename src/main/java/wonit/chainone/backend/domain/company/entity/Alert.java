@@ -1,0 +1,48 @@
+package wonit.chainone.backend.domain.company.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import wonit.chainone.backend.global.common.BaseEntity;
+
+@Getter
+@Entity
+@Table(name = "alert")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Alert extends BaseEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    @Column(name = "end_at")
+    private LocalDateTime endAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "company_id", nullable = false)
+    private Company company;
+
+    @Column(name = "total_score", precision = 19, scale = 2)
+    private BigDecimal totalScore;
+
+    @Column(name = "reasons")
+    private String reasons;
+
+    @Builder
+    public Alert(
+            LocalDateTime endAt,
+            Company company,
+            BigDecimal totalScore,
+            String reasons
+    ) {
+        this.endAt = endAt;
+        this.company = company;
+        this.totalScore = totalScore;
+        this.reasons = reasons;
+    }
+}
+
