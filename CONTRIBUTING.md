@@ -125,7 +125,7 @@ chore: Issue 및 PR 템플릿 추가 (#1)
 도메인별로 패키지를 구성하고, 여러 도메인에서 사용하는 코드는 `global`에서 관리합니다.
 
 ```text
-nailroad
+wonit.chainone.backend
 ├── domain
 │   └── user
 │       ├── controller
