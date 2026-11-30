@@ -17,7 +17,6 @@ public record CreditInfoResponse(
         BigDecimal debtRatio,
         boolean hasDelinquency,
         boolean hasTaxArrears,
-        boolean closed,
         boolean hasBankruptcy
 ) {
     private static final BigDecimal PERCENT = BigDecimal.valueOf(100);
@@ -34,8 +33,6 @@ public record CreditInfoResponse(
                 debtRatio(creditInfo.getTotalLiabilities(), creditInfo.getTotalEquity()),
                 isTrue(creditInfo.getHasDelinquency()),
                 isTrue(creditInfo.getHasTaxArrears()),
-                // credit_info에 휴·폐업 칼럼이 아직 없어 false로 반환합니다.
-                false,
                 isTrue(creditInfo.getHasBankruptcy()) || isTrue(creditInfo.getHasRehabilitation())
         );
     }

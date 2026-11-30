@@ -27,7 +27,6 @@ public class CreditInfoService {
     private enum CreditInfoFlag {
         DELINQUENCY,
         TAX_ARREARS,
-        CLOSED,
         BANKRUPTCY
     }
 
@@ -66,7 +65,6 @@ public class CreditInfoService {
         return switch (flag) {
             case DELINQUENCY -> response.hasDelinquency();
             case TAX_ARREARS -> response.hasTaxArrears();
-            case CLOSED -> response.closed();
             case BANKRUPTCY -> response.hasBankruptcy();
         };
     }

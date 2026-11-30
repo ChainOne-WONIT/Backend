@@ -29,7 +29,7 @@ public class CreditInfoController {
             @RequestParam(required = false) String companyName,
             @Parameter(description = "등급: STABLE / WATCH / EXCLUDED")
             @RequestParam(required = false) String gradeStatus,
-            @Parameter(description = "플래그: DELINQUENCY / TAX_ARREARS / CLOSED / BANKRUPTCY")
+            @Parameter(description = "플래그: DELINQUENCY / TAX_ARREARS / BANKRUPTCY")
             @RequestParam(required = false) String flag
     ) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),

@@ -41,7 +41,7 @@ class CreditInfoControllerTest {
         when(creditInfoService.getCreditInfos(null, "EXCLUDED", null)).thenReturn(List.of(
                 new CreditInfoResponse(41L, 4L, "동진산업(주)", GradeStatus.EXCLUDED, new BigDecimal("0.094"),
                         3, new BigDecimal("900000000"), new BigDecimal("340.00"),
-                        false, true, false, false)));
+                        false, true, false)));
 
         mockMvc.perform(get("/api/v1/credit-infos")
                         .param("gradeStatus", "EXCLUDED")
@@ -59,7 +59,6 @@ class CreditInfoControllerTest {
                 .andExpect(jsonPath("$.result[0].debtRatio").value(340.00))
                 .andExpect(jsonPath("$.result[0].hasDelinquency").value(false))
                 .andExpect(jsonPath("$.result[0].hasTaxArrears").value(true))
-                .andExpect(jsonPath("$.result[0].closed").value(false))
                 .andExpect(jsonPath("$.result[0].hasBankruptcy").value(false));
         verify(creditInfoService).getCreditInfos(null, "EXCLUDED", null);
     }

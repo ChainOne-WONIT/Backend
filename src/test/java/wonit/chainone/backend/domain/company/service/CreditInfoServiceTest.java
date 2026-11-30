@@ -61,7 +61,6 @@ class CreditInfoServiceTest {
         assertEquals(new BigDecimal("340.00"), response.debtRatio());
         assertFalse(response.hasDelinquency());
         assertTrue(response.hasTaxArrears());
-        assertFalse(response.closed());
         assertFalse(response.hasBankruptcy());
     }
 
@@ -99,16 +98,6 @@ class CreditInfoServiceTest {
     }
 
     @Test
-    void closedFlagReturnsNothingUntilColumnExists() {
-        Company company = company(1L, "에이스정밀");
-        when(creditInfoRepository.findLatestByCompanyName(null)).thenReturn(List.of(
-                creditInfo(10L, company, true, true, true, true, null, null)));
-        when(gradeRepository.findByCompanyIdInOrderByCalculatedAtDescIdDesc(List.of(1L))).thenReturn(List.of());
-
-        assertTrue(service.getCreditInfos(null, null, "CLOSED").isEmpty());
-    }
-
-    @Test
     void emptyCreditInfoSkipsGradeQuery() {
         when(creditInfoRepository.findLatestByCompanyName(null)).thenReturn(List.of());
 
@@ -128,7 +117,7 @@ class CreditInfoServiceTest {
     @Test
     void invalidFlagThrowsBadRequest() {
         GeneralException exception = assertThrows(GeneralException.class,
-                () -> service.getCreditInfos(null, null, "OVERDUE"));
+                () -> service.getCreditInfos(null, null, "CLOSED"));
 
         assertEquals(CreditInfoErrorCode.INVALID_CREDIT_INFO_FLAG, exception.getErrorCode());
     }
