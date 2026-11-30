@@ -60,6 +60,24 @@ public class Company extends BaseEntity {
     @Column(name = "address")
     private String address;
 
+    @Column(name = "postal_code")
+    private String postalCode;
+
+    @Column(name = "address_detail")
+    private String addressDetail;
+
+    @Column(name = "contact_name")
+    private String contactName;
+
+    @Column(name = "contact_department_position")
+    private String contactDepartmentPosition;
+
+    @Column(name = "contact_phone")
+    private String contactPhone;
+
+    @Column(name = "contact_email")
+    private String contactEmail;
+
     @Column(name = "company_url")
     private String companyUrl;
 
@@ -89,6 +107,12 @@ public class Company extends BaseEntity {
             LocalDate establishedOn,
             BigDecimal operatingProfit,
             String address,
+            String postalCode,
+            String addressDetail,
+            String contactName,
+            String contactDepartmentPosition,
+            String contactPhone,
+            String contactEmail,
             String companyUrl,
             String stockCode,
             String phone,
@@ -107,6 +131,12 @@ public class Company extends BaseEntity {
         this.establishedOn = establishedOn;
         this.operatingProfit = operatingProfit;
         this.address = address;
+        this.postalCode = postalCode;
+        this.addressDetail = addressDetail;
+        this.contactName = contactName;
+        this.contactDepartmentPosition = contactDepartmentPosition;
+        this.contactPhone = contactPhone;
+        this.contactEmail = contactEmail;
         this.companyUrl = companyUrl;
         this.stockCode = stockCode;
         this.phone = phone;
