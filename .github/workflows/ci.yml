@@ -44,4 +44,16 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
       - name: 테스트 및 실행 JAR 빌드
-        run: bash ./gradlew test bootJar --console=plain
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if bash ./gradlew test bootJar --console=plain 2>&1 | tee gradle-build.log; then
+              exit 0
+            fi
+            if ! grep -Eq 'Received status code 429|Too Many Requests' gradle-build.log || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            delay=$((attempt * 30))
+            echo "Maven Central returned 429; retrying in ${delay}s..."
+            sleep "$delay"
+          done
