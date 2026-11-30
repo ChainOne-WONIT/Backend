@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: chainone
+          MYSQL_USER: chainone
+          MYSQL_PASSWORD: ci-only
+          MYSQL_ROOT_PASSWORD: root-ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot-ci-only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/chainone
+      DB_USERNAME: chainone
+      DB_PASSWORD: ci-only
+      JWT_SECRET: ci-only-jwt-secret-32-bytes-minimum
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 테스트 및 실행 JAR 빌드
+        run: bash ./gradlew test bootJar --console=plain

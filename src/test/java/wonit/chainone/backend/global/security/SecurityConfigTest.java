@@ -1,0 +1,57 @@
+package wonit.chainone.backend.global.security;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@WebMvcTest(controllers = SecurityConfigTest.ProtectedController.class)
+@ContextConfiguration(classes = SecurityConfigTest.TestApplication.class)
+@Import({SecurityConfig.class, SecurityConfigTest.ProtectedController.class})
+@TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
+class SecurityConfigTest {
+    @Autowired MockMvc mockMvc;
+
+    @Test
+    void missingTokenUsesCommonJsonResponse() throws Exception {
+        mockMvc.perform(get("/api/v1/test/protected"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+    }
+
+    @Test
+    void invalidBearerTokenUsesCommonJsonResponse() throws Exception {
+        mockMvc.perform(get("/api/v1/test/protected")
+                        .header("Authorization", "Bearer not-a-jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+    }
+
+    @RestController
+    static class ProtectedController {
+        @GetMapping("/api/v1/test/protected")
+        String protectedResource() {
+            return "ok";
+        }
+    }
+
+    @SpringBootConfiguration
+    @EnableAutoConfiguration
+    static class TestApplication {
+    }
+}
