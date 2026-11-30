@@ -1,0 +1,88 @@
+package wonit.chainone.backend.domain.company.controller;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
+import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
+import wonit.chainone.backend.global.handler.GlobalExceptionHandler;
+import wonit.chainone.backend.global.security.SecurityConfig;
+
+@WebMvcTest(CounterpartyController.class)
+@ContextConfiguration(classes = {CounterpartyController.class, SecurityConfig.class, GlobalExceptionHandler.class})
+@TestPropertySource(properties = "auth.jwt.secret=local-test-only-32-byte-or-longer-secret")
+class CounterpartyControllerTest {
+    private static final String PATH = "/api/v1/companies/counterparties";
+    @Autowired MockMvc mvc;
+    @Autowired JwtEncoder encoder;
+    @MockitoBean CompanyRepository companies;
+
+    private String bearer(String type, long remainingSeconds) {
+        Instant now = Instant.now();
+        var claims = JwtClaimsSet.builder().subject(type + ":1").claim("accountType", type)
+                .claim("role", type).issuedAt(now.minusSeconds(600)).expiresAt(now.plusSeconds(remainingSeconds)).build();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return "Bearer " + encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
+    @Test
+    void returnsOnlyDocumentedFields() throws Exception {
+        when(companies.findCounterparties(1L, CompanyStatus.APPROVED)).thenReturn(
+                List.of(new CounterpartyResponse(2L, "에이스정밀(주)", "124-81-20011")));
+        mvc.perform(get(PATH).header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isOk()).andExpect(content().json("""
+                        {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.",
+                         "result":[{"companyId":2,"companyName":"에이스정밀(주)","businessNo":"124-81-20011"}],"error":null}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void emptyListIsSuccessful() throws Exception {
+        mvc.perform(get(PATH).header("Authorization", bearer("COMPANY", 300))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").isArray()).andExpect(jsonPath("$.result").isEmpty());
+    }
+
+    @Test
+    void tokenRequired() throws Exception {
+        mvc.perform(get(PATH)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
+    }
+
+    @Test
+    void rejectsInvalidToken() throws Exception {
+        mvc.perform(get(PATH).header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+    }
+
+    @Test
+    void rejectsExpiredToken() throws Exception {
+        mvc.perform(get(PATH).header("Authorization", bearer("COMPANY", -300))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
+    }
+
+    @Test
+    void rejectsEmployee() throws Exception {
+        mvc.perform(get(PATH).header("Authorization", bearer("EMPLOYEE", 300))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void handlesRepositoryFailure() throws Exception {
+        when(companies.findCounterparties(1L, CompanyStatus.APPROVED)).thenThrow(new IllegalStateException());
+        mvc.perform(get(PATH).header("Authorization", bearer("COMPANY", 300))).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("SERVER_5001"));
+    }
+}

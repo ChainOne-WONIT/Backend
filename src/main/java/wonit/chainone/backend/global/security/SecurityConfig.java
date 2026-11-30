@@ -13,6 +13,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -59,11 +61,23 @@ public class SecurityConfig {
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
+        var counterparties = PathPatternRequestMatcher.withDefaults().matcher(
+                org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
+            AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
+            if (counterparties.matches(request)) {
+                if (request.getHeader("Authorization") == null) {
+                    code = AuthErrorCode.TOKEN_NOT_EXIST;
+                } else if (error.getCause() instanceof JwtValidationException validation
+                        && validation.getErrors().stream().anyMatch(detail ->
+                                detail.getDescription() != null && detail.getDescription().startsWith("Jwt expired at"))) {
+                    code = AuthErrorCode.TOKEN_EXPIRED;
+                }
+            }
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(AuthErrorCode.TOKEN_INVALID, null));
+                    ApiResponse.onFailure(code, null));
         };
 
         http.csrf(csrf -> csrf.disable())
