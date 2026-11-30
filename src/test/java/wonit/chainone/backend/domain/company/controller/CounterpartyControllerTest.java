@@ -17,6 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
+import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.global.handler.GlobalExceptionHandler;
@@ -48,6 +49,39 @@ class CounterpartyControllerTest {
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.",
                          "result":[{"companyId":2,"companyName":"에이스정밀(주)","businessNo":"124-81-20011"}],"error":null}
                         """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void searchReturnsOnlyPublicFields() throws Exception {
+        var company = new PublicCompanyResponse(2L, "에이스정밀", "박에이스", "가공", "124-81-20011",
+                java.time.LocalDate.parse("2012-04-02"), "안산시", "031-400-1200", null, null);
+        when(companies.searchCompanies(1L, CompanyStatus.APPROVED, "정밀")).thenReturn(List.of(company));
+        mvc.perform(get("/api/v1/companies").param("query", " 정밀 ").header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isOk()).andExpect(content().json("""
+                        {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.","result":[{
+                        "companyId":2,"companyName":"에이스정밀","ceoName":"박에이스","industry":"가공",
+                        "businessNo":"124-81-20011","establishedOn":"2012-04-02","address":"안산시",
+                        "phone":"031-400-1200","companyUrl":null,"stockCode":null}],"error":null}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void missingQuerySearchesAllEligibleCompanies() throws Exception {
+        mvc.perform(get("/api/v1/companies").header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result").isArray());
+        org.mockito.Mockito.verify(companies).searchCompanies(1L, CompanyStatus.APPROVED, "");
+    }
+
+    @Test
+    void searchRequiresCompanyToken() throws Exception {
+        String path = "/api/v1/companies";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
+        mvc.perform(get(path).header("Authorization", bearer("COMPANY", -300))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
+        mvc.perform(get(path).header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+        mvc.perform(get(path).header("Authorization", bearer("EMPLOYEE", 300))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }
 
     @Test

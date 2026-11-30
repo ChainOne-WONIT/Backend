@@ -63,9 +63,11 @@ public class SecurityConfig {
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
         var counterparties = PathPatternRequestMatcher.withDefaults().matcher(
                 org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties");
+        var companySearch = PathPatternRequestMatcher.withDefaults().matcher(
+                org.springframework.http.HttpMethod.GET, "/api/v1/companies");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (counterparties.matches(request)) {
+            if (counterparties.matches(request) || companySearch.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
