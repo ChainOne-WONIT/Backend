@@ -32,19 +32,28 @@ public class Term extends BaseEntity {
     @Column(name = "is_active", nullable = false)
     private Boolean active;
 
+    @Column(name = "is_required")
+    private Boolean required;
+
     @Builder
     public Term(
             String termType,
             String version,
             String termUrl,
             String termTitle,
-            Boolean active
+            Boolean active,
+            Boolean required
     ) {
         this.termType = termType;
         this.version = version;
         this.termUrl = termUrl;
         this.termTitle = termTitle;
         this.active = active;
+        this.required = required;
+    }
+
+    public boolean isRequiredForSignup() {
+        return !Boolean.FALSE.equals(required);
     }
 }
 
