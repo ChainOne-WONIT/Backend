@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
+import wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import wonit.chainone.backend.domain.company.entity.Company;
@@ -39,4 +40,16 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
             """)
     List<PublicCompanyResponse> searchCompanies(@Param("companyId") Long companyId,
             @Param("status") CompanyStatus status, @Param("query") String query);
+
+    @Query("""
+            select new wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse(
+                new wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse(
+                    c.id, c.companyName, c.ceoName, c.industry, c.businessNumber, c.establishedOn,
+                    c.address, c.phone, c.companyUrl, c.stockCode),
+                (select count(o) from Order o where o.buyer.id = c.id and o.supplier.id = :viewerId),
+                (select count(o) from Order o where o.buyer.id = :viewerId and o.supplier.id = c.id))
+            from Company c where c.id = :companyId and c.status = :status
+            """)
+    Optional<PublicCompanyDetailResponse> findPublicDetail(@Param("companyId") Long companyId,
+            @Param("viewerId") Long viewerId, @Param("status") CompanyStatus status);
 }

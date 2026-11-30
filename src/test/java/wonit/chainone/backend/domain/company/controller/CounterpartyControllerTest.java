@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
+import wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.global.handler.GlobalExceptionHandler;
@@ -66,15 +67,43 @@ class CounterpartyControllerTest {
     }
 
     @Test
+    void detailReturnsPublicFieldsAndDirectionalCounts() throws Exception {
+        var peer = new PublicCompanyResponse(2L, "정밀", null, null, "124-81-20011",
+                null, null, null, null, null);
+        when(companies.findPublicDetail(2L, 1L, CompanyStatus.APPROVED))
+                .thenReturn(java.util.Optional.of(new PublicCompanyDetailResponse(peer, 0, 3)));
+        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isOk()).andExpect(content().json("""
+                        {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.","error":null,
+                         "result":{"companyId":2,"companyName":"정밀","ceoName":null,"industry":null,
+                         "businessNo":"124-81-20011","establishedOn":null,"address":null,"phone":null,
+                         "companyUrl":null,"stockCode":null,"myOrders":{"received":0,"sent":3}}}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void unavailableDetailReturnsNotFound() throws Exception {
+        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_4041"));
+    }
+
+    @Test
+    void detailRepositoryErrorUsesServerCode() throws Exception {
+        when(companies.findPublicDetail(2L, 1L, CompanyStatus.APPROVED)).thenThrow(new IllegalStateException());
+        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+                .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("SERVER_5001"));
+    }
+
+    @Test
     void missingQuerySearchesAllEligibleCompanies() throws Exception {
         mvc.perform(get("/api/v1/companies").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result").isArray());
         org.mockito.Mockito.verify(companies).searchCompanies(1L, CompanyStatus.APPROVED, "");
     }
 
-    @Test
-    void searchRequiresCompanyToken() throws Exception {
-        String path = "/api/v1/companies";
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"/api/v1/companies", "/api/v1/companies/2"})
+    void publicCompanyEndpointsRequireCompanyToken(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
         mvc.perform(get(path).header("Authorization", bearer("COMPANY", -300))).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));

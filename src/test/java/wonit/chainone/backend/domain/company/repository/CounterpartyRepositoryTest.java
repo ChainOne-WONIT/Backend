@@ -19,6 +19,40 @@ import wonit.chainone.backend.BackendApplication;
 @AutoConfigureTestDatabase(replace = NONE)
 class CounterpartyRepositoryTest {
     @Autowired CompanyRepository companies;
+    @Autowired jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void detailCountsOnlyOrdersBetweenViewerAndTarget() {
+        var viewer = save("viewer", CompanyStatus.APPROVED);
+        var peer = save("peer", CompanyStatus.APPROVED);
+        var other = save("other", CompanyStatus.APPROVED);
+        var initial = companies.findPublicDetail(peer.getId(), viewer.getId(), CompanyStatus.APPROVED).orElseThrow();
+        assertThat(initial.myOrders().received()).isZero();
+        assertThat(initial.myOrders().sent()).isZero();
+        saveOrder("receive", peer, viewer);
+        saveOrder("send1", viewer, peer);
+        saveOrder("send2", viewer, peer);
+        saveOrder("unrelated1", peer, other);
+        saveOrder("unrelated2", other, viewer);
+        var detail = companies.findPublicDetail(peer.getId(), viewer.getId(), CompanyStatus.APPROVED).orElseThrow();
+        assertThat(detail.company().companyId()).isEqualTo(peer.getId());
+        assertThat(detail.myOrders().received()).isEqualTo(1);
+        assertThat(detail.myOrders().sent()).isEqualTo(2);
+    }
+
+    @Test
+    void detailHidesPendingRejectedAndMissingCompanies() {
+        var viewer = save("viewer", CompanyStatus.APPROVED);
+        for (long target : java.util.List.of(save("pending", CompanyStatus.PENDING).getId(),
+                save("rejected", CompanyStatus.REJECTED).getId(), -1L)) {
+            assertThat(companies.findPublicDetail(target, viewer.getId(), CompanyStatus.APPROVED)).isEmpty();
+        }
+    }
+
+    private void saveOrder(String number, Company buyer, Company supplier) {
+        entityManager.persist(wonit.chainone.backend.domain.order.entity.Order.builder().orderNumber(number)
+                .buyer(buyer).supplier(supplier).itemName("item").orderAmount(java.math.BigDecimal.TEN).build());
+    }
 
     @Test
     void includesApprovedPeersAndExcludesSelfAndUnapprovedCompanies() {

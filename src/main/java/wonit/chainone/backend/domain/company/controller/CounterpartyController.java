@@ -7,13 +7,16 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
+import wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
+import wonit.chainone.backend.global.code.GeneralErrorCode;
 import wonit.chainone.backend.global.exception.GeneralException;
 import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 
@@ -35,6 +38,15 @@ public class CounterpartyController {
             @RequestParam(name = "query", defaultValue = "") String query) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
                 companyRepository.searchCompanies(companyId(jwt), CompanyStatus.APPROVED, query.strip()));
+    }
+
+    @Operation(summary = "기업 공개 정보 상세 조회")
+    @GetMapping("/api/v1/companies/{companyId:-?[0-9]+}")
+    public ApiResponse<PublicCompanyDetailResponse> findPublicDetail(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("companyId") Long targetId) {
+        var detail = companyRepository.findPublicDetail(targetId, companyId(jwt), CompanyStatus.APPROVED)
+                .orElseThrow(() -> new GeneralException(GeneralErrorCode.USER_NOT_FOUND));
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(), detail);
     }
 
     private long companyId(Jwt jwt) {

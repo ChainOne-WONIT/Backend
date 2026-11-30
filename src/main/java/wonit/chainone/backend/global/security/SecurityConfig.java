@@ -65,9 +65,11 @@ public class SecurityConfig {
                 org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties");
         var companySearch = PathPatternRequestMatcher.withDefaults().matcher(
                 org.springframework.http.HttpMethod.GET, "/api/v1/companies");
+        var companyDetail = PathPatternRequestMatcher.withDefaults().matcher(
+                org.springframework.http.HttpMethod.GET, "/api/v1/companies/{companyId:-?[0-9]+}");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (counterparties.matches(request) || companySearch.matches(request)) {
+            if (counterparties.matches(request) || companySearch.matches(request) || companyDetail.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
