@@ -12,6 +12,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
 class SecurityConfigTest {
     @Autowired MockMvc mockMvc;
+    @Autowired JwtEncoder jwtEncoder;
 
     @Test
     void missingTokenUsesCommonJsonResponse() throws Exception {
@@ -42,10 +44,37 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
     }
 
+    @Test
+    void companyTokenCannotAccessEmployeeReview() throws Exception {
+        String token = new JwtTokenProvider(jwtEncoder, 60)
+                .createAccessToken("COMPANY", 1L, "COMPANY");
+
+        mockMvc.perform(get("/api/v1/employees/review/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void reviewerTokenCanAccessEmployeeReview() throws Exception {
+        String token = new JwtTokenProvider(jwtEncoder, 60)
+                .createAccessToken("EMPLOYEE", 2L, "REVIEWER");
+
+        mockMvc.perform(get("/api/v1/employees/review/dashboard")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().string("ok"));
+    }
+
     @RestController
     static class ProtectedController {
         @GetMapping("/api/v1/test/protected")
         String protectedResource() {
+            return "ok";
+        }
+
+        @GetMapping("/api/v1/employees/review/dashboard")
+        String employeeReviewDashboard() {
             return "ok";
         }
     }

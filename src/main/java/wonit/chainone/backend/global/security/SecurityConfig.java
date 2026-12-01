@@ -106,6 +106,7 @@ public class SecurityConfig {
                         .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration,
                                 receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived,
                                 orderCancellation, orderRejection).hasRole("COMPANY")
+                        .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))
