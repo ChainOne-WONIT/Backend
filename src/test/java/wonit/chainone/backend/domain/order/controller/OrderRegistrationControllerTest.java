@@ -38,6 +38,7 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 @Import({OrderQueryController.class, OrderRegistrationService.class, SecurityConfig.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
 class OrderRegistrationControllerTest {
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderDecisionService orderDecisionService;
     private static final String BODY = """
             {"supplierId":2,"itemName":"도어 힌지","quantity":12000,"orderAmount":240000000,
              "deliveryDueDate":"2027-01-14","deliveryLocation":"화성 공장",

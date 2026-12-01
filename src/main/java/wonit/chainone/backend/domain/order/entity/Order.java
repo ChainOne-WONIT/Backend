@@ -72,11 +72,25 @@ public class Order extends BaseEntity {
     }
 
     public void accept(LocalDateTime acceptedAt) {
+        requirePending();
+        this.acceptedAt = java.util.Objects.requireNonNull(acceptedAt);
+        this.orderStatus = "ACCEPTED";
+    }
+
+    public void cancel() {
+        requirePending();
+        orderStatus = "CANCELED";
+    }
+
+    public void reject() {
+        requirePending();
+        orderStatus = "REJECTED";
+    }
+
+    private void requirePending() {
         if (!"PENDING".equals(orderStatus)) {
             throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
         }
-        this.acceptedAt = java.util.Objects.requireNonNull(acceptedAt);
-        this.orderStatus = "ACCEPTED";
     }
 
     public void markDelivered() {

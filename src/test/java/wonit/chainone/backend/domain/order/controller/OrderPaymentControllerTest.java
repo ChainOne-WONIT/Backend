@@ -45,6 +45,7 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 @Import({OrderQueryController.class, OrderPaymentService.class, SecurityConfig.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
 class OrderPaymentControllerTest {
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderDecisionService orderDecisionService;
     private static final String PATH = "/api/v1/orders/10/payments";
     @Autowired MockMvc mockMvc;
     @Autowired JwtEncoder jwtEncoder;

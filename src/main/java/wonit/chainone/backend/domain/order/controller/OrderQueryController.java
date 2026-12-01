@@ -18,6 +18,8 @@ import wonit.chainone.backend.domain.order.dto.response.PaymentRegistrationRespo
 import wonit.chainone.backend.domain.order.dto.response.PaymentConfirmationResponse;
 import wonit.chainone.backend.domain.order.dto.response.PaymentNotReceivedResponse;
 import wonit.chainone.backend.domain.order.service.OrderPaymentService;
+import wonit.chainone.backend.domain.order.service.OrderDecisionService;
+import wonit.chainone.backend.domain.order.dto.response.OrderStatusResponse;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -49,6 +51,23 @@ public class OrderQueryController {
     private final OrderAcceptanceService orderAcceptanceService;
     private final OrderDeliveryService orderDeliveryService;
     private final OrderPaymentService orderPaymentService;
+    private final OrderDecisionService orderDecisionService;
+
+    @PostMapping("/{orderId}/cancel")
+    @Operation(summary = "낸 발주 취소", description = "구매 기업이 수락 대기 상태인 발주를 취소합니다.")
+    public ApiResponse<OrderStatusResponse> cancel(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderDecisionService.cancel(companyId(jwt), orderId));
+    }
+
+    @PostMapping("/{orderId}/reject")
+    @Operation(summary = "받은 발주 반려", description = "공급 기업이 수락 대기 상태인 발주를 반려합니다.")
+    public ApiResponse<OrderStatusResponse> reject(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderDecisionService.reject(companyId(jwt), orderId));
+    }
 
     @PostMapping("/{orderId}/payments/confirm")
     @Operation(summary = "입금 확인", description = "공급 기업이 입금을 확인합니다. 미상환 대출은 자동 상환 서비스 연계가 필요합니다.")

@@ -40,6 +40,7 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 @Import({OrderQueryController.class, OrderDeliveryService.class, SecurityConfig.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
 class OrderDeliveryControllerTest {
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderDecisionService orderDecisionService;
     private static final String DELIVERY = "/api/v1/orders/10/deliveries";
     private static final String CONFIRM = DELIVERY + "/confirm";
     @Autowired MockMvc mockMvc;

@@ -69,12 +69,15 @@ public class SecurityConfig {
         var paymentRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments");
         var paymentConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments/confirm");
         var paymentNotReceived = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments/not-received");
+        var orderCancellation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/cancel");
+        var orderRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/reject");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
             if (orderRegistration.matches(request) || orderAcceptance.matches(request)
                     || deliveryRegistration.matches(request) || receiptConfirmation.matches(request)
                     || paymentRegistration.matches(request) || paymentConfirmation.matches(request)
-                    || paymentNotReceived.matches(request)) {
+                    || paymentNotReceived.matches(request) || orderCancellation.matches(request)
+                    || orderRejection.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
@@ -98,7 +101,8 @@ public class SecurityConfig {
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration,
-                                receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived).hasRole("COMPANY")
+                                receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived,
+                                orderCancellation, orderRejection).hasRole("COMPANY")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))
