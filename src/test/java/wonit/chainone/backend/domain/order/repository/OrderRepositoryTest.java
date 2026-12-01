@@ -19,10 +19,14 @@ import wonit.chainone.backend.domain.order.entity.Order;
 @DataJpaTest
 @org.springframework.test.context.ContextConfiguration(classes = wonit.chainone.backend.BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
-@org.springframework.context.annotation.Import(wonit.chainone.backend.domain.order.service.OrderRegistrationService.class)
+@org.springframework.context.annotation.Import({
+        wonit.chainone.backend.domain.order.service.OrderRegistrationService.class,
+        wonit.chainone.backend.domain.order.service.OrderAcceptanceService.class})
 class OrderRepositoryTest {
     @Autowired
     private wonit.chainone.backend.domain.order.service.OrderRegistrationService registrationService;
+    @Autowired
+    private wonit.chainone.backend.domain.order.service.OrderAcceptanceService acceptanceService;
 
     @Autowired
     private jakarta.persistence.EntityManager entityManager;
@@ -37,11 +41,38 @@ class OrderRepositoryTest {
     private Company unrelatedCompany;
 
     @Test
+    void parentReferenceSupportsBranchesAndSurvivesChildAcceptance() {
+        Order parent = saveOrder("parent", unrelatedCompany, myCompany, "ACCEPTED");
+        var firstRequest = childRequest(counterparty.getId(), parent.getId());
+        var secondRequest = childRequest(unrelatedCompany.getId(), parent.getId());
+        var first = registrationService.register(myCompany.getId(), firstRequest);
+        var second = registrationService.register(myCompany.getId(), secondRequest);
+        acceptanceService.accept(counterparty.getId(), first.orderId());
+        entityManager.clear();
+
+        Order storedFirst = orderRepository.findById(first.orderId()).orElseThrow();
+        Order storedSecond = orderRepository.findById(second.orderId()).orElseThrow();
+        assertThat(storedFirst.getParentOrder().getId()).isEqualTo(parent.getId());
+        assertThat(storedSecond.getParentOrder().getId()).isEqualTo(parent.getId());
+        assertThat(storedFirst.getOrderStatus()).isEqualTo("ACCEPTED");
+        assertThat(storedSecond.getOrderStatus()).isEqualTo("PENDING");
+        assertThat(orderRepository.findById(parent.getId()).orElseThrow().getOrderStatus()).isEqualTo("ACCEPTED");
+    }
+
+    private wonit.chainone.backend.domain.order.dto.request.OrderRegistrationRequest childRequest(
+            Long supplierId, Long parentOrderId) {
+        return new wonit.chainone.backend.domain.order.dto.request.OrderRegistrationRequest(
+                supplierId, "하위 발주", BigDecimal.TEN, BigDecimal.TEN,
+                java.time.LocalDate.of(2027, 1, 14), "납품 장소",
+                java.time.LocalDate.of(2027, 3, 15), null, parentOrderId);
+    }
+
+    @Test
     void registeredOrderHasFinalNumberAndCanBeReadByBothParticipants() {
         var request = new wonit.chainone.backend.domain.order.dto.request.OrderRegistrationRequest(
                 counterparty.getId(), "도어 힌지", BigDecimal.TEN, new BigDecimal("240000000"),
                 java.time.LocalDate.of(2027, 1, 14), "화성 공장",
-                java.time.LocalDate.of(2027, 3, 15), "화면 메모");
+                java.time.LocalDate.of(2027, 3, 15), "화면 메모", null);
         var first = registrationService.register(myCompany.getId(), request);
         var second = registrationService.register(myCompany.getId(), request);
         entityManager.clear();

@@ -67,6 +67,77 @@ class OrderRegistrationControllerTest {
     }
 
     @Test
+    void explicitNullParentKeepsIndependentOrder() throws Exception {
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(null)))
+                .andExpect(status().isOk());
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getParentOrder()).isNull();
+        verify(orderRepository, never()).findByIdForUpdate(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ACCEPTED", "DELIVERED", "RECEIVED", "PAID", "COMPLETED"})
+    void linksAcceptedReceivedOrderWithoutChangingItsState(String state) throws Exception {
+        Order parent = parentOrder(state, 1L);
+        when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parent));
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.orderStatus").value("PENDING"));
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getParentOrder()).isSameAs(parent);
+        org.assertj.core.api.Assertions.assertThat(parent.getOrderStatus()).isEqualTo(state);
+    }
+
+    @Test
+    void missingParentDoesNotCreateOrder() throws Exception {
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void cannotUseAnotherCompanysReceivedOrder() throws Exception {
+        when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parentOrder("ACCEPTED", 3L)));
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        verify(orderRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PENDING", "REJECTED", "CANCELED", "CANCELLED", "UNKNOWN"})
+    void parentMustHaveAnAcceptedState(String state) throws Exception {
+        when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parentOrder(state, 1L)));
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_STATUS_CONFLICT"));
+        verify(orderRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1})
+    void parentIdMustBePositive(long id) throws Exception {
+        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(id)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON4000"));
+        verifyNoInteractions(orderRepository);
+    }
+
+    private String bodyWithParent(Long id) {
+        return BODY.replace("\"supplierId\":2", "\"supplierId\":2,\"parentOrderId\":" + id);
+    }
+
+    private Order parentOrder(String state, Long supplierId) {
+        var supplier = Company.builder().build();
+        ReflectionTestUtils.setField(supplier, "id", supplierId);
+        return Order.builder().supplier(supplier).orderStatus(state).build();
+    }
+
+    @Test
     void registersPendingOrderForJwtCompany() throws Exception {
         mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))

@@ -17,6 +17,8 @@ public record OrderRegistrationRequest(
         @NotNull LocalDate deliveryDueDate,
         @NotBlank @Size(max = 255) String deliveryLocation,
         @NotNull LocalDate expectedPaymentDate,
-        @Schema(description = "현재 저장 컬럼이 없어 저장되지 않는 화면 메모") String memo
+        @Schema(description = "현재 저장 컬럼이 없어 저장되지 않는 화면 메모") String memo,
+        @Positive @Schema(description = "근거가 되는 받은 발주 ID. 생략하거나 null이면 독립 발주")
+        Long parentOrderId
 ) {
 }
