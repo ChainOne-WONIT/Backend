@@ -38,6 +38,9 @@ dependencies {
 
 	//swagger
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+
+	//claude api (신용위험 평가 설명 문장 생성)
+	implementation 'com.anthropic:anthropic-java:3.3.0'
 }
 
 tasks.named('test') {
