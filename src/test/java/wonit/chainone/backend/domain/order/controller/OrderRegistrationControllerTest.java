@@ -50,6 +50,7 @@ class OrderRegistrationControllerTest {
     @MockitoBean OrderQueryService orderQueryService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderAcceptanceService orderAcceptanceService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderDeliveryService orderDeliveryService;
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderPaymentService orderPaymentService;
 
     @BeforeEach
     void setUp() {

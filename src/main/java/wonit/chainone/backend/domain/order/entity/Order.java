@@ -93,6 +93,21 @@ public class Order extends BaseEntity {
         orderStatus = "RECEIVED";
     }
 
+    public void markPaid() {
+        if (!"RECEIVED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "PAID";
+    }
+
+    public void completePayment(LocalDateTime completedAt) {
+        if (!"PAID".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        fullyPaidAt = java.util.Objects.requireNonNull(completedAt);
+        orderStatus = "COMPLETED";
+    }
+
     @Builder
     public Order(
             String orderNumber,

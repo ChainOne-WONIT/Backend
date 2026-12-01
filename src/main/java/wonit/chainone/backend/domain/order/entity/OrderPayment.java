@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.domain.order.enums.ReceiptStatus;
 import wonit.chainone.backend.global.common.BaseEntity;
+import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
+import wonit.chainone.backend.global.exception.GeneralException;
 
 @Getter
 @Entity
@@ -40,6 +42,23 @@ public class OrderPayment extends BaseEntity {
 
     @Column(name = "received_at")
     private LocalDateTime receivedAt;
+
+    public void confirmReceipt(LocalDateTime receivedAt) {
+        requireUnconfirmedReceipt();
+        this.receivedAt = java.util.Objects.requireNonNull(receivedAt);
+        receiptStatus = ReceiptStatus.RECEIVED;
+    }
+
+    public void reportNotReceived() {
+        requireUnconfirmedReceipt();
+        receiptStatus = ReceiptStatus.NOT_RECEIVED;
+    }
+
+    private void requireUnconfirmedReceipt() {
+        if (receiptStatus != ReceiptStatus.PENDING && receiptStatus != ReceiptStatus.NOT_RECEIVED) {
+            throw new GeneralException(OrderErrorCode.PAYMENT_STATE_CONFLICT);
+        }
+    }
 
     @Builder
     public OrderPayment(

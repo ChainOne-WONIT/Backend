@@ -14,6 +14,10 @@ import wonit.chainone.backend.domain.order.dto.response.OrderAcceptanceResponse;
 import wonit.chainone.backend.domain.order.service.OrderDeliveryService;
 import wonit.chainone.backend.domain.order.dto.response.DeliveryRegistrationResponse;
 import wonit.chainone.backend.domain.order.dto.response.ReceiptConfirmationResponse;
+import wonit.chainone.backend.domain.order.dto.response.PaymentRegistrationResponse;
+import wonit.chainone.backend.domain.order.dto.response.PaymentConfirmationResponse;
+import wonit.chainone.backend.domain.order.dto.response.PaymentNotReceivedResponse;
+import wonit.chainone.backend.domain.order.service.OrderPaymentService;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +48,31 @@ public class OrderQueryController {
     private final OrderRegistrationService orderRegistrationService;
     private final OrderAcceptanceService orderAcceptanceService;
     private final OrderDeliveryService orderDeliveryService;
+    private final OrderPaymentService orderPaymentService;
+
+    @PostMapping("/{orderId}/payments/confirm")
+    @Operation(summary = "입금 확인", description = "공급 기업이 입금을 확인합니다. 미상환 대출은 자동 상환 서비스 연계가 필요합니다.")
+    public ApiResponse<PaymentConfirmationResponse> confirmPayment(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderPaymentService.confirmPayment(companyId(jwt), orderId));
+    }
+
+    @PostMapping("/{orderId}/payments/not-received")
+    @Operation(summary = "미입금 신고", description = "공급 기업이 미입금을 기록합니다. 경보 점수는 AI 배치가 계산합니다.")
+    public ApiResponse<PaymentNotReceivedResponse> reportNotReceived(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderPaymentService.reportNotReceived(companyId(jwt), orderId));
+    }
+
+    @PostMapping("/{orderId}/payments")
+    @Operation(summary = "대금 지급 등록", description = "구매 기업이 수령 확인된 발주의 전액 지급을 등록합니다.")
+    public ApiResponse<PaymentRegistrationResponse> registerPayment(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderPaymentService.registerPayment(companyId(jwt), orderId));
+    }
 
     @PostMapping("/{orderId}/deliveries")
     @Operation(summary = "납품 등록", description = "공급 기업이 수락된 발주의 납품을 오늘 날짜로 등록합니다.")

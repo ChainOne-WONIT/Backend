@@ -49,6 +49,7 @@ class OrderDeliveryControllerTest {
     @MockitoBean OrderQueryService queries;
     @MockitoBean OrderRegistrationService registration;
     @MockitoBean OrderAcceptanceService acceptance;
+    @MockitoBean OrderPaymentService payments;
     @MockitoBean Clock clock;
     private Order order;
     private Delivery delivery;
