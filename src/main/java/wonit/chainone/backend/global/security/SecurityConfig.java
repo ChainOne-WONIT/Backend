@@ -62,18 +62,21 @@ public class SecurityConfig {
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
-        var orderRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders");
-        var orderAcceptance = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/accept");
-        var deliveryRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/deliveries");
-        var receiptConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/deliveries/confirm");
-        var paymentRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments");
-        var paymentConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments/confirm");
-        var paymentNotReceived = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/payments/not-received");
-        var orderCancellation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/cancel");
-        var orderRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/reject");
+        var orderList = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/companies/orders");
+        var orderDetail = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/companies/orders/{orderId}");
+        var orderRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders");
+        var orderAcceptance = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/accept");
+        var deliveryRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/deliveries");
+        var receiptConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/deliveries/confirm");
+        var paymentRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/payments");
+        var paymentConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/payments/confirm");
+        var paymentNotReceived = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/payments/not-received");
+        var orderCancellation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/cancel");
+        var orderRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/reject");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (orderRegistration.matches(request) || orderAcceptance.matches(request)
+            if (orderList.matches(request) || orderDetail.matches(request)
+                    || orderRegistration.matches(request) || orderAcceptance.matches(request)
                     || deliveryRegistration.matches(request) || receiptConfirmation.matches(request)
                     || paymentRegistration.matches(request) || paymentConfirmation.matches(request)
                     || paymentNotReceived.matches(request) || orderCancellation.matches(request)

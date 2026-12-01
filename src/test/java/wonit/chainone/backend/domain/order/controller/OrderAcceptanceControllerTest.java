@@ -38,7 +38,7 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 @TestPropertySource(properties = "auth.jwt.secret=a-32-byte-or-longer-test-secret-value")
 class OrderAcceptanceControllerTest {
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderDecisionService orderDecisionService;
-    private static final String PATH = "/api/v1/orders/10/accept";
+    private static final String PATH = "/api/v1/companies/orders/10/accept";
     @Autowired MockMvc mockMvc;
     @Autowired JwtEncoder jwtEncoder;
     @MockitoBean OrderRepository orderRepository;

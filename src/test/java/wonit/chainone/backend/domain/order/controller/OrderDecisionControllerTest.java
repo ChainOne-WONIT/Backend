@@ -127,7 +127,7 @@ class OrderDecisionControllerTest {
     }
 
     private String path(String action) {
-        return "/api/v1/orders/10/" + action;
+        return "/api/v1/companies/orders/10/" + action;
     }
 
     private String token(String type, long id, long expiresInSeconds) {

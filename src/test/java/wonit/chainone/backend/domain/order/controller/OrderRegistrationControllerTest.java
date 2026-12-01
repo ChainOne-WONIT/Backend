@@ -70,7 +70,7 @@ class OrderRegistrationControllerTest {
 
     @Test
     void explicitNullParentKeepsIndependentOrder() throws Exception {
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(null)))
                 .andExpect(status().isOk());
         var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
@@ -84,7 +84,7 @@ class OrderRegistrationControllerTest {
     void linksAcceptedReceivedOrderWithoutChangingItsState(String state) throws Exception {
         Order parent = parentOrder(state, 1L);
         when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parent));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.orderStatus").value("PENDING"));
         var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
@@ -95,7 +95,7 @@ class OrderRegistrationControllerTest {
 
     @Test
     void missingParentDoesNotCreateOrder() throws Exception {
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
         verify(orderRepository, never()).save(any());
@@ -104,7 +104,7 @@ class OrderRegistrationControllerTest {
     @Test
     void cannotUseAnotherCompanysReceivedOrder() throws Exception {
         when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parentOrder("ACCEPTED", 3L)));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         verify(orderRepository, never()).save(any());
@@ -114,7 +114,7 @@ class OrderRegistrationControllerTest {
     @ValueSource(strings = {"PENDING", "REJECTED", "CANCELED", "CANCELLED", "UNKNOWN"})
     void parentMustHaveAnAcceptedState(String state) throws Exception {
         when(orderRepository.findByIdForUpdate(1004L)).thenReturn(Optional.of(parentOrder(state, 1L)));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(1004L)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_STATUS_CONFLICT"));
         verify(orderRepository, never()).save(any());
@@ -123,7 +123,7 @@ class OrderRegistrationControllerTest {
     @ParameterizedTest
     @ValueSource(longs = {0, -1})
     void parentIdMustBePositive(long id) throws Exception {
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(bodyWithParent(id)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON4000"));
         verifyNoInteractions(orderRepository);
@@ -141,7 +141,7 @@ class OrderRegistrationControllerTest {
 
     @Test
     void registersPendingOrderForJwtCompany() throws Exception {
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk()).andExpect(content().json("""
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.",
@@ -160,7 +160,7 @@ class OrderRegistrationControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"2027-01-14", "2027-03-15"})
     void acceptsPaymentOnDeliveryAndAtSixtyDays(String date) throws Exception {
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY.replace("2027-03-05", date)))
                 .andExpect(status().isOk());
     }
@@ -184,7 +184,7 @@ class OrderRegistrationControllerTest {
                 body.set(field.getKey(), field.getValue());
             }
         }
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON4000"));
         verifyNoInteractions(orderRepository);
@@ -196,7 +196,7 @@ class OrderRegistrationControllerTest {
                 Optional.of(Company.builder().status(CompanyStatus.PENDING).build()),
                 Optional.of(Company.builder().status(CompanyStatus.REJECTED).build()))) {
             when(companyRepository.findById(2L)).thenReturn(supplier);
-            mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+            mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                             .contentType(MediaType.APPLICATION_JSON).content(BODY))
                     .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_4041"));
         }
@@ -206,22 +206,22 @@ class OrderRegistrationControllerTest {
     @Test
     void storageFailureReturnsServerError() throws Exception {
         doThrow(new IllegalStateException("storage failed")).when(orderRepository).flush();
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("SERVER_5001"));
     }
 
     @Test
     void checksAuthenticationAndRole() throws Exception {
-        mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post("/api/v1/companies/orders").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", "Bearer invalid")
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", "Bearer invalid")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("COMPANY", -300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("COMPANY", -300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
-        mockMvc.perform(post("/api/v1/orders").header("Authorization", token("EMPLOYEE", 300))
+        mockMvc.perform(post("/api/v1/companies/orders").header("Authorization", token("EMPLOYEE", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         verifyNoInteractions(orderRepository);

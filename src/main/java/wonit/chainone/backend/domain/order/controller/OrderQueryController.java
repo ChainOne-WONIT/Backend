@@ -41,7 +41,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 
 @RestController
-@RequestMapping("/api/v1/orders")
+@RequestMapping("/api/v1/companies/orders")
 @RequiredArgsConstructor
 @Tag(name = "기업 발주 API")
 public class OrderQueryController {

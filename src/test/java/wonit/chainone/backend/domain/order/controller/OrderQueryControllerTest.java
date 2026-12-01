@@ -2,15 +2,19 @@ package wonit.chainone.backend.domain.order.controller;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -19,7 +23,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -58,7 +66,7 @@ class OrderQueryControllerTest {
         when(orderRepository.findCompanyOrders(2L, false, true, true, page))
                 .thenReturn(List.of(order("PENDING")));
 
-        mockMvc.perform(get("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, companyToken(2L))
+        mockMvc.perform(get("/api/v1/companies/orders").header(HttpHeaders.AUTHORIZATION, companyToken(2L))
                         .param("direction", "received").param("todo", "true").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result[0].id").value(10))
@@ -75,7 +83,7 @@ class OrderQueryControllerTest {
         when(deliveryRepository.findFirstByOrderIdOrderByIdDesc(10L)).thenReturn(Optional.of(
                 Delivery.builder().registeredAt(registeredAt).deliveryDate(registeredAt.toLocalDate()).build()));
 
-        mockMvc.perform(get("/api/v1/orders/10").header(HttpHeaders.AUTHORIZATION, companyToken(1L)))
+        mockMvc.perform(get("/api/v1/companies/orders/10").header(HttpHeaders.AUTHORIZATION, companyToken(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.direction").value("sent"))
                 .andExpect(jsonPath("$.result.receiverName").value("공급 기업"))
@@ -86,7 +94,7 @@ class OrderQueryControllerTest {
 
     @Test
     void absentOrUnrelatedOrderReturnsNotFound() throws Exception {
-        mockMvc.perform(get("/api/v1/orders/10").header(HttpHeaders.AUTHORIZATION, companyToken(3L)))
+        mockMvc.perform(get("/api/v1/companies/orders/10").header(HttpHeaders.AUTHORIZATION, companyToken(3L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
         verifyNoInteractions(deliveryRepository, orderPaymentRepository);
@@ -94,28 +102,64 @@ class OrderQueryControllerTest {
 
     @Test
     void staffTokenCannotReadCorporateOrders() throws Exception {
-        mockMvc.perform(get("/api/v1/orders/10").header(HttpHeaders.AUTHORIZATION, token("EMPLOYEE", 1L, "REVIEWER")))
+        mockMvc.perform(get("/api/v1/companies/orders/10").header(HttpHeaders.AUTHORIZATION, token("EMPLOYEE", 1L, "REVIEWER")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         verifyNoInteractions(orderRepository);
     }
 
-    @Test
-    void missingTokenReturnsUnauthorized() throws Exception {
-        mockMvc.perform(get("/api/v1/orders"))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(orderRepository);
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/companies/orders", "/api/v1/companies/orders/10"})
+    void missingTokenReturnsTokenNotExist(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"))
+                .andExpect(jsonPath("$.result").value(nullValue()))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+        verifyNoInteractions(orderRepository, deliveryRepository, orderPaymentRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/companies/orders", "/api/v1/companies/orders/10"})
+    void expiredTokenReturnsTokenExpired(String path) throws Exception {
+        Instant now = Instant.now();
+        var claims = JwtClaimsSet.builder().subject("COMPANY:1")
+                .claim("accountType", "COMPANY").claim("role", "COMPANY")
+                .issuedAt(now.minusSeconds(600)).expiresAt(now.minusSeconds(300)).build();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String bearer = "Bearer " + jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"))
+                .andExpect(jsonPath("$.result").value(nullValue()))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+        verifyNoInteractions(orderRepository, deliveryRepository, orderPaymentRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/companies/orders", "/api/v1/companies/orders/10"})
+    void invalidTokenStillReturnsTokenInvalid(String path) throws Exception {
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"))
+                .andExpect(jsonPath("$.result").value(nullValue()))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+        verifyNoInteractions(orderRepository, deliveryRepository, orderPaymentRepository);
     }
 
     @Test
     void malformedQueryAndPathReturnBadRequest() throws Exception {
         String bearer = companyToken(1L);
-        mockMvc.perform(get("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, bearer).param("size", "0"))
+        mockMvc.perform(get("/api/v1/companies/orders").header(HttpHeaders.AUTHORIZATION, bearer).param("size", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON4000"));
-        mockMvc.perform(get("/api/v1/orders").header(HttpHeaders.AUTHORIZATION, bearer).param("direction", "other"))
+        mockMvc.perform(get("/api/v1/companies/orders").header(HttpHeaders.AUTHORIZATION, bearer).param("direction", "other"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/orders/not-a-number").header(HttpHeaders.AUTHORIZATION, bearer))
+        mockMvc.perform(get("/api/v1/companies/orders/not-a-number").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(orderRepository);
     }
