@@ -64,9 +64,9 @@ public class SecurityConfig {
         var counterparties = PathPatternRequestMatcher.withDefaults().matcher(
                 org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties");
         var companySearch = PathPatternRequestMatcher.withDefaults().matcher(
-                org.springframework.http.HttpMethod.GET, "/api/v1/companies");
+                org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties/search");
         var companyDetail = PathPatternRequestMatcher.withDefaults().matcher(
-                org.springframework.http.HttpMethod.GET, "/api/v1/companies/{companyId:-?[0-9]+}");
+                org.springframework.http.HttpMethod.GET, "/api/v1/companies/counterparties/{companyId:-?[0-9]+}");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
             if (counterparties.matches(request) || companySearch.matches(request) || companyDetail.matches(request)) {

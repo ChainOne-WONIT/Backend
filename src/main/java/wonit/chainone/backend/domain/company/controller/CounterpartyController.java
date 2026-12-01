@@ -33,7 +33,7 @@ public class CounterpartyController {
     }
 
     @Operation(summary = "기업 공개 정보 검색")
-    @GetMapping("/api/v1/companies")
+    @GetMapping("/api/v1/companies/counterparties/search")
     public ApiResponse<List<PublicCompanyResponse>> searchCompanies(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(name = "query", defaultValue = "") String query) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
@@ -41,7 +41,7 @@ public class CounterpartyController {
     }
 
     @Operation(summary = "기업 공개 정보 상세 조회")
-    @GetMapping("/api/v1/companies/{companyId:-?[0-9]+}")
+    @GetMapping("/api/v1/companies/counterparties/{companyId:-?[0-9]+}")
     public ApiResponse<PublicCompanyDetailResponse> findPublicDetail(@AuthenticationPrincipal Jwt jwt,
             @PathVariable("companyId") Long targetId) {
         var detail = companyRepository.findPublicDetail(targetId, companyId(jwt), CompanyStatus.APPROVED)

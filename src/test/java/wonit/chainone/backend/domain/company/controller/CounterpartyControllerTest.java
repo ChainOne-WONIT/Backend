@@ -57,7 +57,7 @@ class CounterpartyControllerTest {
         var company = new PublicCompanyResponse(2L, "에이스정밀", "박에이스", "가공", "124-81-20011",
                 java.time.LocalDate.parse("2012-04-02"), "안산시", "031-400-1200", null, null);
         when(companies.searchCompanies(1L, CompanyStatus.APPROVED, "정밀")).thenReturn(List.of(company));
-        mvc.perform(get("/api/v1/companies").param("query", " 정밀 ").header("Authorization", bearer("COMPANY", 300)))
+        mvc.perform(get("/api/v1/companies/counterparties/search").param("query", " 정밀 ").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isOk()).andExpect(content().json("""
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.","result":[{
                         "companyId":2,"companyName":"에이스정밀","ceoName":"박에이스","industry":"가공",
@@ -72,7 +72,7 @@ class CounterpartyControllerTest {
                 null, null, null, null, null);
         when(companies.findPublicDetail(2L, 1L, CompanyStatus.APPROVED))
                 .thenReturn(java.util.Optional.of(new PublicCompanyDetailResponse(peer, 0, 3)));
-        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+        mvc.perform(get("/api/v1/companies/counterparties/2").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isOk()).andExpect(content().json("""
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.","error":null,
                          "result":{"companyId":2,"companyName":"정밀","ceoName":null,"industry":null,
@@ -83,26 +83,26 @@ class CounterpartyControllerTest {
 
     @Test
     void unavailableDetailReturnsNotFound() throws Exception {
-        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+        mvc.perform(get("/api/v1/companies/counterparties/2").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_4041"));
     }
 
     @Test
     void detailRepositoryErrorUsesServerCode() throws Exception {
         when(companies.findPublicDetail(2L, 1L, CompanyStatus.APPROVED)).thenThrow(new IllegalStateException());
-        mvc.perform(get("/api/v1/companies/2").header("Authorization", bearer("COMPANY", 300)))
+        mvc.perform(get("/api/v1/companies/counterparties/2").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("SERVER_5001"));
     }
 
     @Test
     void missingQuerySearchesAllEligibleCompanies() throws Exception {
-        mvc.perform(get("/api/v1/companies").header("Authorization", bearer("COMPANY", 300)))
+        mvc.perform(get("/api/v1/companies/counterparties/search").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result").isArray());
         org.mockito.Mockito.verify(companies).searchCompanies(1L, CompanyStatus.APPROVED, "");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"/api/v1/companies", "/api/v1/companies/2"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"/api/v1/companies/counterparties/search", "/api/v1/companies/counterparties/2"})
     void publicCompanyEndpointsRequireCompanyToken(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
         mvc.perform(get(path).header("Authorization", bearer("COMPANY", -300))).andExpect(status().isUnauthorized())
