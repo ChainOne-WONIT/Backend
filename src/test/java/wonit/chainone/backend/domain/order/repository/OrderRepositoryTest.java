@@ -17,8 +17,15 @@ import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
 
 @DataJpaTest
+@org.springframework.test.context.ContextConfiguration(classes = wonit.chainone.backend.BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
+@org.springframework.context.annotation.Import(wonit.chainone.backend.domain.order.service.OrderRegistrationService.class)
 class OrderRepositoryTest {
+    @Autowired
+    private wonit.chainone.backend.domain.order.service.OrderRegistrationService registrationService;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
     @Autowired
     private CompanyRepository companyRepository;
 
@@ -28,6 +35,30 @@ class OrderRepositoryTest {
     private Company myCompany;
     private Company counterparty;
     private Company unrelatedCompany;
+
+    @Test
+    void registeredOrderHasFinalNumberAndCanBeReadByBothParticipants() {
+        var request = new wonit.chainone.backend.domain.order.dto.request.OrderRegistrationRequest(
+                counterparty.getId(), "도어 힌지", BigDecimal.TEN, new BigDecimal("240000000"),
+                java.time.LocalDate.of(2027, 1, 14), "화성 공장",
+                java.time.LocalDate.of(2027, 3, 15), "화면 메모");
+        var first = registrationService.register(myCompany.getId(), request);
+        var second = registrationService.register(myCompany.getId(), request);
+        entityManager.clear();
+
+        assertThat(first.orderNumber()).isEqualTo("PO-" + first.orderId());
+        assertThat(second.orderNumber()).isNotEqualTo(first.orderNumber());
+        assertThat(first.createdAt()).isNotNull();
+        Order stored = orderRepository.findByIdAndParticipantId(first.orderId(), myCompany.getId()).orElseThrow();
+        assertThat(stored.getOrderNumber()).isEqualTo(first.orderNumber());
+        assertThat(stored.getOrderStatus()).isEqualTo("PENDING");
+        assertThat(stored.getBuyer().getId()).isEqualTo(myCompany.getId());
+        assertThat(stored.getSupplier().getId()).isEqualTo(counterparty.getId());
+        assertThat(stored.getOrderAmount()).isEqualByComparingTo("240000000");
+        assertThat(stored.getParentOrder()).isNull();
+        assertThat(orderRepository.findByIdAndParticipantId(first.orderId(), counterparty.getId())).isPresent();
+        assertThat(orderRepository.findByIdAndParticipantId(first.orderId(), unrelatedCompany.getId())).isEmpty();
+    }
 
     @BeforeEach
     void setUp() {

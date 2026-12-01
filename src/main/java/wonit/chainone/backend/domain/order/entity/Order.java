@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.global.common.BaseEntity;
+import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
+import wonit.chainone.backend.global.exception.GeneralException;
 
 @Getter
 @Entity
@@ -64,6 +66,18 @@ public class Order extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_order_id")
     private Order parentOrder;
+
+    public void assignGeneratedOrderNumber() {
+        orderNumber = "PO-" + java.util.Objects.requireNonNull(id);
+    }
+
+    public void accept(LocalDateTime acceptedAt) {
+        if (!"PENDING".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        this.acceptedAt = java.util.Objects.requireNonNull(acceptedAt);
+        this.orderStatus = "ACCEPTED";
+    }
 
     @Builder
     public Order(

@@ -18,6 +18,9 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -59,11 +62,23 @@ public class SecurityConfig {
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
+        var orderRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders");
+        var orderAcceptance = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/accept");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
+            AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
+            if (orderRegistration.matches(request) || orderAcceptance.matches(request)) {
+                if (request.getHeader("Authorization") == null) {
+                    code = AuthErrorCode.TOKEN_NOT_EXIST;
+                } else if (error.getCause() instanceof JwtValidationException validation
+                        && validation.getErrors().stream().anyMatch(detail -> detail.getDescription() != null
+                                && detail.getDescription().startsWith("Jwt expired at"))) {
+                    code = AuthErrorCode.TOKEN_EXPIRED;
+                }
+            }
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(AuthErrorCode.TOKEN_INVALID, null));
+                    ApiResponse.onFailure(code, null));
         };
 
         http.csrf(csrf -> csrf.disable())
@@ -74,6 +89,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(orderRegistration, orderAcceptance).hasRole("COMPANY")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))

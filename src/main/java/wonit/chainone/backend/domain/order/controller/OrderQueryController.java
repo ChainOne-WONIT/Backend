@@ -3,6 +3,15 @@ package wonit.chainone.backend.domain.order.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import wonit.chainone.backend.domain.order.dto.request.OrderRegistrationRequest;
+import wonit.chainone.backend.domain.order.dto.response.OrderRegistrationResponse;
+import wonit.chainone.backend.domain.order.service.OrderRegistrationService;
+import wonit.chainone.backend.domain.order.service.OrderAcceptanceService;
+import wonit.chainone.backend.domain.order.dto.response.OrderAcceptanceResponse;
+import wonit.chainone.backend.global.code.GeneralSuccessCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,10 +34,28 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 @RestController
 @RequestMapping("/api/v1/orders")
 @RequiredArgsConstructor
-@Tag(name = "기업 발주 조회 API")
+@Tag(name = "기업 발주 API")
 public class OrderQueryController {
     private static final String COMPANY_SUBJECT_PREFIX = "COMPANY:";
     private final OrderQueryService orderQueryService;
+    private final OrderRegistrationService orderRegistrationService;
+    private final OrderAcceptanceService orderAcceptanceService;
+
+    @PostMapping("/{orderId}/accept")
+    @Operation(summary = "받은 발주 수락", description = "공급 기업이 수락 대기 상태인 발주를 수락합니다.")
+    public ApiResponse<OrderAcceptanceResponse> accept(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderAcceptanceService.accept(companyId(jwt), orderId));
+    }
+
+    @PostMapping
+    @Operation(summary = "발주 등록", description = "로그인 기업을 구매자로 지정하고 수락 대기 상태로 등록합니다.")
+    public ApiResponse<OrderRegistrationResponse> register(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody OrderRegistrationRequest request) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderRegistrationService.register(companyId(jwt), request));
+    }
 
     @GetMapping
     @Operation(summary = "내 발주 목록 조회", description = "전체, 받은 발주, 낸 발주, 할 일을 조회합니다.")
