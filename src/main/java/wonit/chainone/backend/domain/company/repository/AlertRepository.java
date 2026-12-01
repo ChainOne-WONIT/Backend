@@ -1,0 +1,24 @@
+package wonit.chainone.backend.domain.company.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import wonit.chainone.backend.domain.company.entity.Alert;
+
+public interface AlertRepository extends JpaRepository<Alert, Long> {
+    @Query("""
+            select a from Alert a join fetch a.company
+            where a.endAt is null or a.endAt > :now
+            order by a.totalScore desc, a.id desc
+            """)
+    List<Alert> findActivePreview(@Param("now") LocalDateTime now, Pageable pageable);
+
+    @Query("""
+            select count(distinct a.company.id) from Alert a
+            where a.endAt is null or a.endAt > :now
+            """)
+    long countActiveCompanies(@Param("now") LocalDateTime now);
+}

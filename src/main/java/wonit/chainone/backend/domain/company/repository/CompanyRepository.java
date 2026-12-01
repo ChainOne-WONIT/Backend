@@ -16,6 +16,8 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     boolean existsByLoginId(String loginId);
     boolean existsByBusinessNumber(String businessNumber);
 
+    long countByStatus(CompanyStatus status);
+
     @Query("""
             select new wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse(
                 c.id, c.companyName, c.businessNumber)
