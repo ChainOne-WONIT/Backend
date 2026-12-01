@@ -2,12 +2,7 @@ package wonit.chainone.backend.domain.credit.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static wonit.chainone.backend.domain.credit.CreditInfoFixtures.currentOfMockup;
-import static wonit.chainone.backend.domain.credit.CreditInfoFixtures.previousOfMockup;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,8 +15,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.json.JsonMapper;
 import wonit.chainone.backend.domain.company.entity.Company;
-import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.company.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.credit.dto.response.CreditRiskFactorResponse;
 import wonit.chainone.backend.domain.credit.dto.response.CreditRiskResponse;
 import wonit.chainone.backend.domain.credit.entity.Grade;
@@ -29,52 +22,18 @@ import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
 import wonit.chainone.backend.domain.credit.enums.RiskFactorType;
 import wonit.chainone.backend.domain.credit.exception.CreditRiskErrorCode;
-import wonit.chainone.backend.domain.credit.model.CreditRiskFactorExtractor;
-import wonit.chainone.backend.domain.credit.model.CreditRiskModel;
 import wonit.chainone.backend.domain.credit.repository.GradeRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
 class CreditRiskServiceTest {
     @Mock GradeRepository gradeRepository;
-    @Mock CreditInfoRepository creditInfoRepository;
-    @Mock CompanyRepository companyRepository;
-    @Mock CreditRiskExplanationGenerator explanationGenerator;
     @Mock Company company;
     CreditRiskService service;
 
     @BeforeEach
     void setUp() {
-        service = new CreditRiskService(gradeRepository, creditInfoRepository, companyRepository,
-                new CreditRiskModel(), new CreditRiskFactorExtractor(), explanationGenerator,
-                JsonMapper.builder().build());
-    }
-
-    @Test
-    void evaluateStoresRuleResultWithGeneratedSentences() {
-        when(creditInfoRepository.findTop2ByCompanyIdOrderByIdDesc(5L))
-                .thenReturn(List.of(currentOfMockup(), previousOfMockup()));
-        when(companyRepository.getReferenceById(5L)).thenReturn(company);
-        when(explanationGenerator.explain(anyList())).thenReturn(List.of("문장1", "문장2", "문장3"));
-        when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Grade grade = service.evaluate(5L, GradeTriggerType.APPLICATION);
-
-        assertEquals(GradeStatus.STABLE, grade.getGradeStatus());
-        assertEquals(GradeTriggerType.APPLICATION, grade.getTriggerType());
-        assertEquals(company, grade.getCompany());
-        assertEquals("[{\"type\":\"NEGATIVE\",\"message\":\"문장1\"},{\"type\":\"NEGATIVE\",\"message\":\"문장2\"},"
-                + "{\"type\":\"POSITIVE\",\"message\":\"문장3\"}]", grade.getExplanation());
-        verify(gradeRepository).save(grade);
-    }
-
-    @Test
-    void evaluateWithoutCreditInfoFails() {
-        when(creditInfoRepository.findTop2ByCompanyIdOrderByIdDesc(5L)).thenReturn(List.of());
-
-        GeneralException error = assertThrows(GeneralException.class,
-                () -> service.evaluate(5L, GradeTriggerType.MONTHLY));
-        assertEquals(CreditRiskErrorCode.CREDIT_INFO_NOT_FOUND, error.getErrorCode());
+        service = new CreditRiskService(gradeRepository, JsonMapper.builder().build());
     }
 
     @Test

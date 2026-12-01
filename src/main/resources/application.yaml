@@ -13,9 +13,3 @@ auth:
   jwt:
     secret: ${JWT_SECRET}
     access-token-minutes: 60
-ai:
-  claude:
-    # 비어 있으면 Claude를 호출하지 않고 템플릿 문장으로 설명을 채운다.
-    api-key: ${ANTHROPIC_API_KEY:}
-    model: claude-opus-5-5
-    max-tokens: 4000

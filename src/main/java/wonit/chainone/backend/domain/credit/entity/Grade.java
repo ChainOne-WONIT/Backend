@@ -40,7 +40,7 @@ public class Grade extends BaseEntity {
     @Column(name = "trigger_type", nullable = false)
     private GradeTriggerType triggerType;
 
-    // 평가 근거 목록(JSON). 기존 varchar(255)로는 부족해 TEXT로 둔다.
+    // 평가 근거 목록(JSON 배열 [{type, message}]). ChainOne-AI의 chainone predict 결과를 그대로 저장한다.
     @Column(name = "explanation", columnDefinition = "TEXT")
     private String explanation;
 
