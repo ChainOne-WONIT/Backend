@@ -1,6 +1,8 @@
 package wonit.chainone.backend.domain.credit.entity;
 
 import jakarta.persistence.*;
+import java.util.Locale;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -14,13 +16,17 @@ import wonit.chainone.backend.global.common.BaseEntity;
 
 @Getter
 @Entity
-@Table(name = "limit_application")
+@Table(name = "limit_application", uniqueConstraints =
+        @UniqueConstraint(name = "uk_limit_application_number", columnNames = "application_number"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class LimitApplication extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
     private Long id;
+
+    @Column(name = "application_number", nullable = false, length = 35, updatable = false)
+    private String applicationNumber;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "supplier_company_id", nullable = false)
@@ -72,6 +78,7 @@ public class LimitApplication extends BaseEntity {
             throw new IllegalArgumentException("Credit info must belong to the supplier");
         }
         this.supplierCompany = supplierCompany;
+        this.applicationNumber = "LA-" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
         this.status = status;
         this.buyerCompany = buyerCompany;
         this.account = account;
