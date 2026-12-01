@@ -40,7 +40,8 @@ public class Grade extends BaseEntity {
     @Column(name = "trigger_type", nullable = false)
     private GradeTriggerType triggerType;
 
-    @Column(name = "explanation")
+    // 평가 근거 목록(JSON). 기존 varchar(255)로는 부족해 TEXT로 둔다.
+    @Column(name = "explanation", columnDefinition = "TEXT")
     private String explanation;
 
     @Builder
