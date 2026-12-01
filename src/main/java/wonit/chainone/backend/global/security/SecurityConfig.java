@@ -64,9 +64,12 @@ public class SecurityConfig {
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
         var orderRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders");
         var orderAcceptance = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/accept");
+        var deliveryRegistration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/deliveries");
+        var receiptConfirmation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/orders/{orderId}/deliveries/confirm");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (orderRegistration.matches(request) || orderAcceptance.matches(request)) {
+            if (orderRegistration.matches(request) || orderAcceptance.matches(request)
+                    || deliveryRegistration.matches(request) || receiptConfirmation.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
@@ -89,7 +92,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(orderRegistration, orderAcceptance).hasRole("COMPANY")
+                        .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration, receiptConfirmation).hasRole("COMPANY")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))

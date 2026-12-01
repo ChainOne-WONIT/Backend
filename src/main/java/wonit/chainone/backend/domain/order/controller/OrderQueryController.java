@@ -11,6 +11,9 @@ import wonit.chainone.backend.domain.order.dto.response.OrderRegistrationRespons
 import wonit.chainone.backend.domain.order.service.OrderRegistrationService;
 import wonit.chainone.backend.domain.order.service.OrderAcceptanceService;
 import wonit.chainone.backend.domain.order.dto.response.OrderAcceptanceResponse;
+import wonit.chainone.backend.domain.order.service.OrderDeliveryService;
+import wonit.chainone.backend.domain.order.dto.response.DeliveryRegistrationResponse;
+import wonit.chainone.backend.domain.order.dto.response.ReceiptConfirmationResponse;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +43,23 @@ public class OrderQueryController {
     private final OrderQueryService orderQueryService;
     private final OrderRegistrationService orderRegistrationService;
     private final OrderAcceptanceService orderAcceptanceService;
+    private final OrderDeliveryService orderDeliveryService;
+
+    @PostMapping("/{orderId}/deliveries")
+    @Operation(summary = "납품 등록", description = "공급 기업이 수락된 발주의 납품을 오늘 날짜로 등록합니다.")
+    public ApiResponse<DeliveryRegistrationResponse> registerDelivery(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderDeliveryService.registerDelivery(companyId(jwt), orderId));
+    }
+
+    @PostMapping("/{orderId}/deliveries/confirm")
+    @Operation(summary = "수령 확인", description = "구매 기업이 납품된 발주의 수령을 확인합니다.")
+    public ApiResponse<ReceiptConfirmationResponse> confirmReceipt(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                orderDeliveryService.confirmReceipt(companyId(jwt), orderId));
+    }
 
     @PostMapping("/{orderId}/accept")
     @Operation(summary = "받은 발주 수락", description = "공급 기업이 수락 대기 상태인 발주를 수락합니다.")

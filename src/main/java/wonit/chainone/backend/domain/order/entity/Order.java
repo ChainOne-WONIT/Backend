@@ -79,6 +79,20 @@ public class Order extends BaseEntity {
         this.orderStatus = "ACCEPTED";
     }
 
+    public void markDelivered() {
+        if (!"ACCEPTED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "DELIVERED";
+    }
+
+    public void confirmReceipt() {
+        if (!"DELIVERED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "RECEIVED";
+    }
+
     @Builder
     public Order(
             String orderNumber,

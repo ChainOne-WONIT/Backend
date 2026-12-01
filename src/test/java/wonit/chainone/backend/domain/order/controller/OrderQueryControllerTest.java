@@ -48,6 +48,7 @@ class OrderQueryControllerTest {
     @MockitoBean OrderPaymentRepository orderPaymentRepository;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderRegistrationService orderRegistrationService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderAcceptanceService orderAcceptanceService;
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderDeliveryService orderDeliveryService;
 
     @Test
     void listUsesCompanyIdFromJwtAndReturnsTheRequestedPage() throws Exception {

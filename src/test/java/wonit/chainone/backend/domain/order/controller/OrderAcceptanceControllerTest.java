@@ -43,6 +43,7 @@ class OrderAcceptanceControllerTest {
     @MockitoBean OrderRepository orderRepository;
     @MockitoBean OrderQueryService orderQueryService;
     @MockitoBean OrderRegistrationService orderRegistrationService;
+    @MockitoBean wonit.chainone.backend.domain.order.service.OrderDeliveryService orderDeliveryService;
     private Order order;
 
     @BeforeEach
