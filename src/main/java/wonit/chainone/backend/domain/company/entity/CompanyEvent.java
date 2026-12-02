@@ -35,17 +35,27 @@ public class CompanyEvent extends BaseEntity {
     @Column(name = "occurred_on", nullable = false)
     private LocalDate occurredOn;
 
+    // 등급 변화 등 메모 (예: BB → BB-)
+    @Column(name = "detail")
+    private String detail;
+
+    // 취소된 이벤트는 목록에 남기되 흐리게 표시한다
+    @Column(name = "cancelled", nullable = false)
+    private boolean cancelled;
+
     @Builder
     public CompanyEvent(
             CompanyEventType eventType,
             Company company,
             Employee employee,
-            LocalDate occurredOn
+            LocalDate occurredOn,
+            String detail
     ) {
         this.eventType = eventType;
         this.company = company;
         this.employee = employee;
         this.occurredOn = occurredOn;
+        this.detail = detail;
+        this.cancelled = false;
     }
 }
-

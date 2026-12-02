@@ -92,6 +92,16 @@ public class Loan extends BaseEntity {
         this.reviewStatus = reviewStatus;
     }
 
+    // 심사 대기 중인 신청을 사유와 함께 거절한다. status는 정해진 거절 값이 없어 그대로 둔다
+    public void reject(Employee reviewer, String reason) {
+        if (reviewStatus != LoanReviewStatus.PENDING) {
+            throw new IllegalStateException("Only loans under review can be rejected");
+        }
+        this.employee = reviewer;
+        this.reviewStatus = LoanReviewStatus.REJECTED;
+        this.reviewReason = reason;
+    }
+
     private static boolean sameCompany(wonit.chainone.backend.domain.company.entity.Company first,
                                        wonit.chainone.backend.domain.company.entity.Company second) {
         return first == second || (first != null && second != null && first.getId() != null
