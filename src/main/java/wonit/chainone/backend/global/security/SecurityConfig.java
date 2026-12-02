@@ -76,7 +76,9 @@ public class SecurityConfig {
         var accountUnlock = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
                 "/api/v1/employees/companies/{companyId}/unlock");
         var employeeOperationsEndpoints = new OrRequestMatcher(
-                signupList, signupDetail, signupApproval, signupRejection, accountList, accountUnlock);
+                signupList, signupDetail, signupApproval, signupRejection, accountList, accountUnlock,
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/logs"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/v1/employees/settings"));
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
             if (employeeOperationsEndpoints.matches(request)) {
