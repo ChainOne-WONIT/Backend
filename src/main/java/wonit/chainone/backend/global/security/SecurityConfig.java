@@ -71,10 +71,15 @@ public class SecurityConfig {
                 "/api/v1/employees/companies/{companyId}/approve");
         var signupRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
                 "/api/v1/employees/companies/{companyId}/reject");
-        var employeeSignupEndpoints = new OrRequestMatcher(signupList, signupDetail, signupApproval, signupRejection);
+        var accountList = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
+                "/api/v1/employees/companies/locks");
+        var accountUnlock = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                "/api/v1/employees/companies/{companyId}/unlock");
+        var employeeOperationsEndpoints = new OrRequestMatcher(
+                signupList, signupDetail, signupApproval, signupRejection, accountList, accountUnlock);
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (employeeSignupEndpoints.matches(request)) {
+            if (employeeOperationsEndpoints.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
@@ -97,7 +102,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(employeeSignupEndpoints).hasRole("ADMIN")
+                        .requestMatchers(employeeOperationsEndpoints).hasRole("ADMIN")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

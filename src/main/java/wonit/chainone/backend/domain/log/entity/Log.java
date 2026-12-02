@@ -25,6 +25,7 @@ public class Log extends BaseEntity {
     private Long id;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "action_type", nullable = false)
     private LogActionType actionType;
 

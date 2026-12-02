@@ -39,6 +39,7 @@ import wonit.chainone.backend.domain.company.service.EmployeeCompanySignupServic
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
+import wonit.chainone.backend.domain.employee.service.EmployeeOperationsAccess;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
@@ -53,7 +54,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(EmployeeCompanySignupService.class)
+@Import({EmployeeCompanySignupService.class, EmployeeOperationsAccess.class})
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:signup_operations;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa",

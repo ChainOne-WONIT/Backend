@@ -46,3 +46,14 @@ after a partial Hibernate update), do not rerun the `ADD COLUMN` statement.
 Backfill the existing column first, then apply the final `ALTER TABLE` from
 `20261201_add_limit_application_number.sql`. MySQL DDL commits implicitly, so
 do not assume a transaction will roll back a partially applied schema change.
+
+## Bank operations account unlock (#33)
+
+For an existing MySQL schema, apply `20261202_allow_additional_log_action_types.sql`
+before using the unlock API. It converts an ENUM `log.action_type` to
+`VARCHAR(255)` if needed. It also expands existing Hibernate CHECK constraints
+for the legacy action and target allowlists to accept `UNLOCK` and
+`COMPANY_ACCOUNT`. Existing audit values and other constraints are preserved.
+Apply the stage 1 `20261202_add_log_target_type.sql` first if that column is
+missing. If the earlier ENUM-only script has already been applied, rerun this
+version to migrate the CHECK constraints.

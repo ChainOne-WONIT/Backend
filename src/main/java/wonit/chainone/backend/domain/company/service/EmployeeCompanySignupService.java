@@ -23,8 +23,7 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
-import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
-import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
+import wonit.chainone.backend.domain.employee.service.EmployeeOperationsAccess;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
@@ -36,7 +35,6 @@ import wonit.chainone.backend.domain.term.repository.CompanyTermRepository;
 import wonit.chainone.backend.domain.term.repository.TermRepository;
 import wonit.chainone.backend.global.code.GeneralErrorCode;
 import wonit.chainone.backend.global.exception.GeneralException;
-import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 
 @Service
 @RequiredArgsConstructor
@@ -46,11 +44,11 @@ public class EmployeeCompanySignupService {
     private final CompanyRepository companyRepository;
     private final CompanyTermRepository companyTermRepository;
     private final TermRepository termRepository;
-    private final EmployeeRepository employeeRepository;
+    private final EmployeeOperationsAccess operationsAccess;
     private final LogRepository logRepository;
 
     public List<SignupApplicationSummaryResponse> findSignups(Jwt jwt, String status, String companyName) {
-        requireAdmin(jwt);
+        operationsAccess.requireAdmin(jwt);
         List<CompanyStatus> statuses = parseStatuses(status);
         List<Company> companies = companyRepository.findSignupApplications(statuses,
                 companyName == null ? "" : companyName.strip());
@@ -68,7 +66,7 @@ public class EmployeeCompanySignupService {
 
     @Transactional
     public SignupApplicationDetailResponse findSignup(Jwt jwt, Long companyId, String reason) {
-        Employee employee = requireAdmin(jwt);
+        Employee employee = operationsAccess.requireAdmin(jwt);
         if (companyId == null || companyId <= 0 || reason == null || !VIEW_REASONS.contains(reason.strip())) {
             throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
         }
@@ -91,8 +89,8 @@ public class EmployeeCompanySignupService {
 
     @Transactional
     public SignupApprovalResponse approveSignup(Jwt jwt, Long companyId) {
-        Employee employee = requireAdmin(jwt);
-        Company company = findSignupForUpdate(companyId);
+        Employee employee = operationsAccess.requireAdmin(jwt);
+        Company company = findCompanyForUpdate(companyId);
         company.approveSignup();
         Log decision = recordSignupDecision(company, employee, LogActionType.APPROVE, null);
         return new SignupApprovalResponse(company.getId(), company.getStatus(), decision.getCreatedAt(), employee.getName());
@@ -100,22 +98,22 @@ public class EmployeeCompanySignupService {
 
     @Transactional
     public SignupRejectionResponse rejectSignup(Jwt jwt, Long companyId, String reason) {
-        Employee employee = requireAdmin(jwt);
+        Employee employee = operationsAccess.requireAdmin(jwt);
         if (reason == null || reason.isBlank() || reason.length() > 255) {
             throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
         }
-        Company company = findSignupForUpdate(companyId);
+        Company company = findCompanyForUpdate(companyId);
         company.rejectSignup();
         Log decision = recordSignupDecision(company, employee, LogActionType.REJECT, reason.strip());
         return new SignupRejectionResponse(company.getId(), company.getStatus(), decision.getCreatedAt(),
                 employee.getName(), decision.getReason());
     }
 
-    private Company findSignupForUpdate(Long companyId) {
+    private Company findCompanyForUpdate(Long companyId) {
         if (companyId == null || companyId <= 0) {
             throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
         }
-        return companyRepository.findSignupForUpdate(companyId)
+        return companyRepository.findCompanyForUpdate(companyId)
                 .orElseThrow(() -> new GeneralException(GeneralErrorCode.USER_NOT_FOUND));
     }
 
@@ -123,26 +121,6 @@ public class EmployeeCompanySignupService {
         return logRepository.saveAndFlush(Log.builder()
                 .company(company).employee(employee).targetId(company.getId()).targetType(LogTargetType.COMPANY_SIGNUP)
                 .outcome(LogOutcome.SUCCESS).actionType(action).reason(reason).build());
-    }
-
-    private Employee requireAdmin(Jwt jwt) {
-        if (jwt == null || !"EMPLOYEE".equals(jwt.getClaimAsString("accountType"))
-                || !"ADMIN".equals(jwt.getClaimAsString("role"))) {
-            throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
-        }
-        String subject = jwt.getSubject();
-        if (subject == null || !subject.matches("EMPLOYEE:[1-9][0-9]*")) {
-            throw new GeneralException(AuthErrorCode.TOKEN_INVALID);
-        }
-        long employeeId;
-        try {
-            employeeId = Long.parseLong(subject.substring("EMPLOYEE:".length()));
-        } catch (NumberFormatException exception) {
-            throw new GeneralException(AuthErrorCode.TOKEN_INVALID);
-        }
-        return employeeRepository.findById(employeeId)
-                .filter(employee -> employee.getRole() == EmployeeRole.ADMIN)
-                .orElseThrow(() -> new GeneralException(AuthErrorCode.ACCESS_DENIED));
     }
 
     private List<CompanyStatus> parseStatuses(String raw) {

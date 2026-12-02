@@ -39,6 +39,7 @@ import wonit.chainone.backend.domain.company.service.EmployeeCompanySignupServic
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
+import wonit.chainone.backend.domain.employee.service.EmployeeOperationsAccess;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogTargetType;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
@@ -51,7 +52,7 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 
 @WebMvcTest(EmployeeCompanySignupController.class)
 @ContextConfiguration(classes = EmployeeCompanySignupControllerTest.TestApplication.class)
-@Import({EmployeeCompanySignupController.class, EmployeeCompanySignupService.class,
+@Import({EmployeeCompanySignupController.class, EmployeeCompanySignupService.class, EmployeeOperationsAccess.class,
         SecurityConfig.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "auth.jwt.secret=signup-test-secret-at-least-32-bytes")
 class EmployeeCompanySignupControllerTest {
@@ -200,7 +201,7 @@ class EmployeeCompanySignupControllerTest {
     @ParameterizedTest
     @CsvSource({APPROVE + ",APPROVED", REJECT + ",REJECTED"})
     void decisionsReturnTheirDocumentedResponse(String path, CompanyStatus decision) throws Exception {
-        when(companies.findSignupForUpdate(12L)).thenReturn(Optional.of(company));
+        when(companies.findCompanyForUpdate(12L)).thenReturn(Optional.of(company));
         when(logs.saveAndFlush(any(Log.class))).thenAnswer(invocation -> {
             Log log = invocation.getArgument(0);
             ReflectionTestUtils.setField(log, "createdAt", LocalDateTime.parse("2026-12-02T11:00:00"));
@@ -269,7 +270,7 @@ class EmployeeCompanySignupControllerTest {
     void decidingAnApplicationTwiceReturnsConflictWithoutWritingAudit(String path, CompanyStatus currentStatus)
             throws Exception {
         ReflectionTestUtils.setField(company, "status", currentStatus);
-        when(companies.findSignupForUpdate(12L)).thenReturn(Optional.of(company));
+        when(companies.findCompanyForUpdate(12L)).thenReturn(Optional.of(company));
         mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
                         .contentType(MediaType.APPLICATION_JSON).content(path.equals(REJECT) ? REJECTION : ""))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SIGNUP_STATUS_CONFLICT"));

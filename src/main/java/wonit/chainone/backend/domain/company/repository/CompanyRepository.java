@@ -19,7 +19,20 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Company c where c.id = :companyId")
-    Optional<Company> findSignupForUpdate(@Param("companyId") Long companyId);
+    Optional<Company> findCompanyForUpdate(@Param("companyId") Long companyId);
+
+    @Query("""
+            select c from Company c
+            where (:lockedOnly = false or c.locked = true)
+              and (:query = ''
+                   or locate(lower(:query), lower(c.companyName)) > 0
+                   or locate(lower(:query), lower(c.loginId)) > 0
+                   or locate(:query, c.businessNumber) > 0
+                   or (:numberQuery <> '' and locate(:numberQuery, replace(c.businessNumber, '-', '')) > 0))
+            order by c.id desc
+            """)
+    List<Company> findCompanyAccounts(@Param("query") String query, @Param("numberQuery") String numberQuery,
+            @Param("lockedOnly") boolean lockedOnly);
 
     @Query("""
             select c from Company c

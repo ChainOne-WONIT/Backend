@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.company.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -109,6 +110,12 @@ public class Company extends BaseEntity {
         if (status != CompanyStatus.PENDING) {
             throw new GeneralException(CompanySignupErrorCode.SIGNUP_STATUS_CONFLICT);
         }
+    }
+
+    public void unlockAccount(String encodedPassword) {
+        password = Objects.requireNonNull(encodedPassword);
+        locked = false;
+        loginFailCount = 0;
     }
 
     @Builder
