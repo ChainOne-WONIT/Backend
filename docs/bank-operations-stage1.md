@@ -37,18 +37,6 @@
 
 ## Swagger 수동 테스트
 
-### 로컬 테스트 계정·기업이 없는 경우
-
-- 로컬 DB에서만 `docs/sql/20261202_seed_bank_operations_local.sql`을 실행한다.
-  기존 데이터·비밀번호를 덮어쓰지 않으며 같은 스크립트를 다시 실행해도 중복 생성하지 않는다.
-- ADMIN 아이디는 `ops_admin_33`, REVIEWER 아이디는 `ops_reviewer_33`이다.
-  두 계정의 테스트 비밀번호는 `Chainone123!`이다.
-- 행원 로그인 `POST /api/v1/auth/employees/login`의 Body는
-  `{"loginId":"ops_admin_33","password":"Chainone123!"}`다.
-- 대기·승인·반려 기업을 한 개씩 준비한다. `companyName=운영테스트`로 찾는다.
-  대기기업의 활성 약관 동의도 함께 준비한다. 승인·반려는 2차 API에서 처리하므로
-  이 시드에서 승인·반려 기업의 결정 로그는 생성하지 않는다.
-
 ### 확인 순서
 
 1. ADMIN 직원으로 로그인하고 accessToken을 Authorize에 설정한다.

@@ -6,8 +6,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.reset;
 
 import jakarta.persistence.EntityManager;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -191,24 +189,6 @@ class EmployeeCompanySignupRepositoryTest {
             assertThat(log.getActionType()).isEqualTo(LogActionType.VIEW_EVALUATION);
             assertThat(log.getOutcome()).isEqualTo(LogOutcome.SUCCESS);
         });
-    }
-
-    @Test
-    void localSwaggerFixtureCanBeAppliedTwiceWithoutOverwritingData() throws Exception {
-        String script = Files.readString(Path.of("docs/sql/20261202_seed_bank_operations_local.sql"))
-                .replaceAll("(?m)^--.*$", "");
-        for (int run = 0; run < 2; run++) {
-            for (String statement : script.split(";")) {
-                if (!statement.isBlank()) entityManager.createNativeQuery(statement).executeUpdate();
-            }
-        }
-        entityManager.clear();
-        assertThat(employees.count()).isEqualTo(2);
-        assertThat(companies.count()).isEqualTo(3);
-        Employee admin = employees.findByEmployeeNumber("ops_admin_33").orElseThrow();
-        assertThat(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
-                .matches("Chainone123!", admin.getPassword())).isTrue();
-        assertThat(service.findSignups(jwt(admin), "PENDING", "운영테스트")).hasSize(1);
     }
 
     @Test
