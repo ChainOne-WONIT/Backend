@@ -46,5 +46,8 @@ public class CompanyTerm extends BaseEntity {
         this.agreed = agreed;
         this.content = content;
     }
-}
 
+    public void changeAgreed(boolean agreed) {
+        this.agreed = agreed;
+    }
+}
