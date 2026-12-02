@@ -34,8 +34,8 @@ public class EmployeeSummaryService {
             LimitApplicationStatus.REVIEWING,
             LimitApplicationStatus.PENDING_GUARANTEE);
 
-    // 여신 대시보드 "주의 이상" 기준 경보 점수. 설정값 API가 생기면 그쪽에서 받는다
-    private static final BigDecimal CAUTION_MIN_SCORE = new BigDecimal("60");
+    // 여신 대시보드 "주의 이상" 기준 경보 점수(관심 40 · 주의 50 · 경보 60). 설정값 API가 생기면 그쪽에서 받는다
+    private static final BigDecimal CAUTION_MIN_SCORE = new BigDecimal("50");
 
     private final LimitApplicationRepository applicationRepository;
     private final LoanRepository loanRepository;

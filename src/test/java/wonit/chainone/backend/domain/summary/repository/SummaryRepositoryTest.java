@@ -72,13 +72,13 @@ class SummaryRepositoryTest {
         Company ended = company("1000000004", "ended", "종료");
         alert(high, "72", null);
         alert(high, "65", null);
-        alert(exact, "60", now.plusDays(1));
+        alert(exact, "50", now.plusDays(1));
         alert(low, "45", null);
         alert(ended, "90", now.minusDays(1));
         entityManager.flush();
 
         assertEquals(3, alerts.countActiveCompanies(now));
-        assertEquals(2, alerts.countActiveCompaniesWithScoreAtLeast(now, new BigDecimal("60")));
+        assertEquals(2, alerts.countActiveCompaniesWithScoreAtLeast(now, new BigDecimal("50")));
     }
 
     private Company company(String businessNumber, String loginId, String name) {

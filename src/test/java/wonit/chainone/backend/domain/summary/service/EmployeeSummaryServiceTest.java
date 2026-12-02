@@ -69,7 +69,7 @@ class EmployeeSummaryServiceTest {
     @Test
     void loanSummaryHasCautionCompaniesAndLoanBalance() {
         stubCommon();
-        when(alerts.countActiveCompaniesWithScoreAtLeast(any(LocalDateTime.class), eq(new BigDecimal("60"))))
+        when(alerts.countActiveCompaniesWithScoreAtLeast(any(LocalDateTime.class), eq(new BigDecimal("50"))))
                 .thenReturn(1L);
         when(loans.sumOutstandingLoanAmount()).thenReturn(new BigDecimal("2130000000"));
 
