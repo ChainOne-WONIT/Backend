@@ -86,5 +86,12 @@ public class LimitApplication extends BaseEntity {
         this.systemResult = systemResult;
         this.reviewResult = reviewResult;
     }
+
+    public void applyGuaranteeResult(boolean approved) {
+        if (status != LimitApplicationStatus.PENDING_GUARANTEE) {
+            throw new IllegalStateException("Guarantee result can only be applied while pending guarantee");
+        }
+        this.status = approved ? LimitApplicationStatus.APPROVED : LimitApplicationStatus.GUARANTEE_REJECTED;
+    }
 }
 
