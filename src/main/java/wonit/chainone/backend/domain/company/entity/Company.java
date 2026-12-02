@@ -8,7 +8,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.global.common.BaseEntity;
+import wonit.chainone.backend.global.exception.GeneralException;
 
 @Getter
 @Entity
@@ -92,6 +94,22 @@ public class Company extends BaseEntity {
 
     @Column(name = "alert_code")
     private String alertCode;
+
+    public void approveSignup() {
+        requirePendingSignup();
+        status = CompanyStatus.APPROVED;
+    }
+
+    public void rejectSignup() {
+        requirePendingSignup();
+        status = CompanyStatus.REJECTED;
+    }
+
+    private void requirePendingSignup() {
+        if (status != CompanyStatus.PENDING) {
+            throw new GeneralException(CompanySignupErrorCode.SIGNUP_STATUS_CONFLICT);
+        }
+    }
 
     @Builder
     public Company(

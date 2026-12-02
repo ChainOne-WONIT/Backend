@@ -17,6 +17,8 @@ import wonit.chainone.backend.domain.company.dto.response.SignupApplicationDetai
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationDetailResponse.TermConsent;
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse;
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse.OptionalConsents;
+import wonit.chainone.backend.domain.company.dto.response.SignupApprovalResponse;
+import wonit.chainone.backend.domain.company.dto.response.SignupRejectionResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
@@ -85,6 +87,42 @@ public class EmployeeCompanySignupService {
                 company.getPostalCode(), company.getAddress(), company.getAddressDetail(), company.getContactName(),
                 company.getContactDepartmentPosition(), company.getContactPhone(), company.getContactEmail(),
                 company.getLoginId(), terms, null, checks);
+    }
+
+    @Transactional
+    public SignupApprovalResponse approveSignup(Jwt jwt, Long companyId) {
+        Employee employee = requireAdmin(jwt);
+        Company company = findSignupForUpdate(companyId);
+        company.approveSignup();
+        Log decision = recordSignupDecision(company, employee, LogActionType.APPROVE, null);
+        return new SignupApprovalResponse(company.getId(), company.getStatus(), decision.getCreatedAt(), employee.getName());
+    }
+
+    @Transactional
+    public SignupRejectionResponse rejectSignup(Jwt jwt, Long companyId, String reason) {
+        Employee employee = requireAdmin(jwt);
+        if (reason == null || reason.isBlank() || reason.length() > 255) {
+            throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
+        }
+        Company company = findSignupForUpdate(companyId);
+        company.rejectSignup();
+        Log decision = recordSignupDecision(company, employee, LogActionType.REJECT, reason.strip());
+        return new SignupRejectionResponse(company.getId(), company.getStatus(), decision.getCreatedAt(),
+                employee.getName(), decision.getReason());
+    }
+
+    private Company findSignupForUpdate(Long companyId) {
+        if (companyId == null || companyId <= 0) {
+            throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
+        }
+        return companyRepository.findSignupForUpdate(companyId)
+                .orElseThrow(() -> new GeneralException(GeneralErrorCode.USER_NOT_FOUND));
+    }
+
+    private Log recordSignupDecision(Company company, Employee employee, LogActionType action, String reason) {
+        return logRepository.saveAndFlush(Log.builder()
+                .company(company).employee(employee).targetId(company.getId()).targetType(LogTargetType.COMPANY_SIGNUP)
+                .outcome(LogOutcome.SUCCESS).actionType(action).reason(reason).build());
     }
 
     private Employee requireAdmin(Jwt jwt) {

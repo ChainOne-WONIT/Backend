@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -66,9 +67,14 @@ public class SecurityConfig {
                 "/api/v1/employees/companies/signups");
         var signupDetail = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
                 "/api/v1/employees/companies/{companyId}/signup");
+        var signupApproval = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                "/api/v1/employees/companies/{companyId}/approve");
+        var signupRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                "/api/v1/employees/companies/{companyId}/reject");
+        var employeeSignupEndpoints = new OrRequestMatcher(signupList, signupDetail, signupApproval, signupRejection);
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (signupList.matches(request) || signupDetail.matches(request)) {
+            if (employeeSignupEndpoints.matches(request)) {
                 if (request.getHeader("Authorization") == null) {
                     code = AuthErrorCode.TOKEN_NOT_EXIST;
                 } else if (error.getCause() instanceof JwtValidationException validation
@@ -91,7 +97,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(signupList, signupDetail).hasRole("ADMIN")
+                        .requestMatchers(employeeSignupEndpoints).hasRole("ADMIN")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

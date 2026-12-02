@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Instant;
@@ -23,6 +24,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.ContextConfiguration;
@@ -55,6 +57,11 @@ import wonit.chainone.backend.global.security.SecurityConfig;
 class EmployeeCompanySignupControllerTest {
     private static final String LIST = "/api/v1/employees/companies/signups";
     private static final String DETAIL = "/api/v1/employees/companies/12/signup";
+    private static final String APPROVE = "/api/v1/employees/companies/12/approve";
+    private static final String REJECT = "/api/v1/employees/companies/12/reject";
+    private static final String REJECTION = """
+            {"reason":"  사업자 정보 불일치  "}
+            """;
     @Autowired MockMvc mvc;
     @Autowired JwtEncoder encoder;
     @MockitoBean CompanyRepository companies;
@@ -188,6 +195,85 @@ class EmployeeCompanySignupControllerTest {
         mvc.perform(get(LIST).header("Authorization", token("EMPLOYEE", "ADMIN", 300)))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         verifyNoInteractions(companies, consents, terms, logs);
+    }
+
+    @ParameterizedTest
+    @CsvSource({APPROVE + ",APPROVED", REJECT + ",REJECTED"})
+    void decisionsReturnTheirDocumentedResponse(String path, CompanyStatus decision) throws Exception {
+        when(companies.findSignupForUpdate(12L)).thenReturn(Optional.of(company));
+        when(logs.saveAndFlush(any(Log.class))).thenAnswer(invocation -> {
+            Log log = invocation.getArgument(0);
+            ReflectionTestUtils.setField(log, "createdAt", LocalDateTime.parse("2026-12-02T11:00:00"));
+            return log;
+        });
+        boolean rejected = decision == CompanyStatus.REJECTED;
+        var response = mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(rejected ? REJECTION : ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("COMMON2000"))
+                .andExpect(jsonPath("$.result.companyId").value(12))
+                .andExpect(jsonPath("$.result.status").value(decision.name()))
+                .andExpect(jsonPath("$.result.decidedAt").value("2026-12-02T11:00:00"))
+                .andExpect(jsonPath("$.result.decidedBy").value("운영자"));
+        if (rejected) {
+            response.andExpect(jsonPath("$.result.rejectReason").value("사업자 정보 불일치"));
+        } else {
+            response.andExpect(jsonPath("$.result.rejectReason").doesNotHaveJsonPath());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{}", "{\"reason\":null}", "{\"reason\":\"   \"}"})
+    void rejectionRequiresANonBlankReason(String body) throws Exception {
+        mvc.perform(post(REJECT).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON4000"));
+        verifyNoInteractions(companies, logs);
+    }
+
+    @Test
+    void rejectionReasonCannotExceedTheAuditColumnLength() throws Exception {
+        mvc.perform(post(REJECT).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + "가".repeat(256) + "\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON4000"));
+        verifyNoInteractions(companies, logs);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {APPROVE, REJECT})
+    void decisionsRequireAdministratorAndClassifyAuthenticationErrors(String path) throws Exception {
+        var missing = post(path);
+        mvc.perform(missing).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
+        mvc.perform(post(path).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+        mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "ADMIN", -300)))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
+        mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "REVIEWER", 300)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(post(path).header("Authorization", token("COMPANY", "COMPANY", 300)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        verifyNoInteractions(employees, companies, logs);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {APPROVE, REJECT})
+    void decidingMissingCompanyReturnsNotFound(String path) throws Exception {
+        mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(path.equals(REJECT) ? REJECTION : ""))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_4041"));
+        verifyNoInteractions(logs);
+    }
+
+    @ParameterizedTest
+    @CsvSource({APPROVE + ",APPROVED", APPROVE + ",REJECTED", REJECT + ",APPROVED", REJECT + ",REJECTED"})
+    void decidingAnApplicationTwiceReturnsConflictWithoutWritingAudit(String path, CompanyStatus currentStatus)
+            throws Exception {
+        ReflectionTestUtils.setField(company, "status", currentStatus);
+        when(companies.findSignupForUpdate(12L)).thenReturn(Optional.of(company));
+        mvc.perform(post(path).header("Authorization", token("EMPLOYEE", "ADMIN", 300))
+                        .contentType(MediaType.APPLICATION_JSON).content(path.equals(REJECT) ? REJECTION : ""))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SIGNUP_STATUS_CONFLICT"));
+        verifyNoInteractions(logs);
     }
 
     private String token(String type, String role, long expiresIn) {

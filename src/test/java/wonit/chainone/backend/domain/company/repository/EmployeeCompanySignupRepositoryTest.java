@@ -11,7 +11,12 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -29,6 +34,7 @@ import wonit.chainone.backend.BackendApplication;
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.domain.company.service.EmployeeCompanySignupService;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
@@ -42,6 +48,7 @@ import wonit.chainone.backend.domain.term.entity.Term;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
 import wonit.chainone.backend.domain.term.repository.TermRepository;
 import wonit.chainone.backend.domain.term.repository.CompanyTermRepository;
+import wonit.chainone.backend.global.exception.GeneralException;
 
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
@@ -228,6 +235,117 @@ class EmployeeCompanySignupRepositoryTest {
                 employees.deleteById(seed.employeeId());
             });
         }
+    }
+
+    @Test
+    void persistedDecisionsAppearInSignupList() {
+        Employee admin = admin();
+        Company pendingApproval = company("Approval", CompanyStatus.PENDING, "1111111111");
+        Company pendingRejection = company("Rejection", CompanyStatus.PENDING, "2222222222");
+        var approval = service.approveSignup(jwt(admin), pendingApproval.getId());
+        var rejection = service.rejectSignup(jwt(admin), pendingRejection.getId(), "정보 불일치");
+        entityManager.clear();
+
+        assertThat(approval.decidedAt()).isNotNull();
+        assertThat(rejection.decidedAt()).isNotNull();
+        assertThat(service.findSignups(jwt(admin), "PENDING", "")).isEmpty();
+        var approved = service.findSignups(jwt(admin), "APPROVED", "").getFirst();
+        assertThat(approved.companyId()).isEqualTo(approval.companyId());
+        assertThat(approved.decidedBy()).isEqualTo(admin.getName());
+        assertThat(approved.decidedAt()).isNotNull();
+        assertThat(approved.rejectReason()).isNull();
+        var rejected = service.findSignups(jwt(admin), "REJECTED", "").getFirst();
+        assertThat(rejected.companyId()).isEqualTo(rejection.companyId());
+        assertThat(rejected.decidedBy()).isEqualTo(admin.getName());
+        assertThat(rejected.decidedAt()).isNotNull();
+        assertThat(rejected.rejectReason()).isEqualTo("정보 불일치");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentApprovalAndRejectionCommitOnlyOneDecision() throws Exception {
+        var transaction = new TransactionTemplate(transactionManager);
+        Seed seed = transaction.execute(status -> new Seed(admin().getId(),
+                company("Concurrent decision", CompanyStatus.PENDING, "1111111111").getId()));
+        var start = new CountDownLatch(1);
+        var ready = new CountDownLatch(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var approval = executor.submit(() -> attemptDecision(seed, true, ready, start));
+            var rejection = executor.submit(() -> attemptDecision(seed, false, ready, start));
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            var outcomes = List.of(approval.get(10, TimeUnit.SECONDS), rejection.get(10, TimeUnit.SECONDS));
+
+            transaction.executeWithoutResult(status -> {
+                CompanyStatus savedStatus = companies.findById(seed.companyId()).orElseThrow().getStatus();
+                assertThat(savedStatus).isIn(CompanyStatus.APPROVED, CompanyStatus.REJECTED);
+                assertThat(outcomes).containsExactlyInAnyOrder(savedStatus.name(), "SIGNUP_STATUS_CONFLICT");
+                assertThat(logs.findAll()).singleElement().satisfies(log -> {
+                    boolean approved = savedStatus == CompanyStatus.APPROVED;
+                    assertThat(log.getActionType()).isEqualTo(approved ? LogActionType.APPROVE : LogActionType.REJECT);
+                    assertThat(log.getTargetType()).isEqualTo(LogTargetType.COMPANY_SIGNUP);
+                    assertThat(log.getTargetId()).isEqualTo(seed.companyId());
+                    assertThat(log.getEmployee().getId()).isEqualTo(seed.employeeId());
+                    assertThat(log.getOutcome()).isEqualTo(LogOutcome.SUCCESS);
+                    assertThat(log.getReason()).isEqualTo(approved ? null : "정보 불일치");
+                });
+            });
+        } finally {
+            transaction.executeWithoutResult(status -> {
+                logs.deleteAllInBatch();
+                companies.deleteById(seed.companyId());
+                employees.deleteById(seed.employeeId());
+            });
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void auditFailureRollsBackSignupDecisionAndAudit(boolean approve) {
+        var transaction = new TransactionTemplate(transactionManager);
+        Seed seed = transaction.execute(status -> new Seed(admin().getId(),
+                company("Failed decision", CompanyStatus.PENDING, "1111111111").getId()));
+        try {
+            doAnswer(invocation -> {
+                entityManager.persist(invocation.getArgument(0, Log.class));
+                entityManager.flush();
+                throw new IllegalStateException("simulated failure after insert");
+            }).when(logs).saveAndFlush(any(Log.class));
+            assertThatThrownBy(() -> decide(seed, approve)).isInstanceOf(IllegalStateException.class);
+            transaction.executeWithoutResult(status -> {
+                assertThat(companies.findById(seed.companyId()).orElseThrow().getStatus()).isEqualTo(CompanyStatus.PENDING);
+                assertThat(logs.count()).isZero();
+            });
+        } finally {
+            reset(logs);
+            transaction.executeWithoutResult(status -> {
+                companies.deleteById(seed.companyId());
+                employees.deleteById(seed.employeeId());
+            });
+        }
+    }
+
+    private String attemptDecision(Seed seed, boolean approve, CountDownLatch ready, CountDownLatch start)
+            throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent decision test did not start");
+        }
+        try {
+            return decide(seed, approve).name();
+        } catch (GeneralException exception) {
+            assertThat(exception.getErrorCode()).isEqualTo(CompanySignupErrorCode.SIGNUP_STATUS_CONFLICT);
+            return exception.getErrorCode().getCode();
+        }
+    }
+
+    private CompanyStatus decide(Seed seed, boolean approve) {
+        Jwt principal = jwt(seed.employeeId());
+        if (approve) {
+            return service.approveSignup(principal, seed.companyId()).status();
+        }
+        return service.rejectSignup(principal, seed.companyId(), "정보 불일치").status();
     }
 
     private Employee admin() {
