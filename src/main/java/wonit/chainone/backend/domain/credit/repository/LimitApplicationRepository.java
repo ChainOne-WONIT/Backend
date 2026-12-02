@@ -69,4 +69,18 @@ public interface LimitApplicationRepository extends JpaRepository<LimitApplicati
             where a.id = :id
             """)
     Optional<LimitApplication> findDetailById(@Param("id") Long id);
+
+    @Query("""
+            select a from LimitApplication a join fetch a.buyerCompany
+            where a.supplierCompany.id = :supplierId
+            order by a.createdAt desc, a.id desc
+            """)
+    List<LimitApplication> findAllBySupplier(@Param("supplierId") Long supplierId);
+
+    @Query("""
+            select a from LimitApplication a
+            where a.supplierCompany.id = :supplierId and a.buyerCompany.id = :buyerId
+            """)
+    List<LimitApplication> findBySupplierAndBuyer(@Param("supplierId") Long supplierId,
+                                                  @Param("buyerId") Long buyerId);
 }

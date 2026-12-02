@@ -15,6 +15,7 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
+import wonit.chainone.backend.domain.credit.service.CompanyLimitService;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
 import wonit.chainone.backend.domain.term.entity.Term;
 import wonit.chainone.backend.domain.term.repository.CompanyTermRepository;
@@ -42,7 +43,10 @@ public class CompanySignupService {
             throw new GeneralException(CompanySignupErrorCode.BUSINESS_NUMBER_ALREADY_USED);
         }
 
-        List<Term> activeTerms = termRepository.findAllByActiveTrue();
+        // 한도 신청 약정 약관은 가입 때 받지 않는다
+        List<Term> activeTerms = termRepository.findAllByActiveTrue().stream()
+                .filter(term -> !CompanyLimitService.LIMIT_APPLICATION_TERM_TYPE.equals(term.getTermType()))
+                .toList();
         if (activeTerms.isEmpty()) {
             throw new GeneralException(CompanySignupErrorCode.TERMS_UNAVAILABLE);
         }
