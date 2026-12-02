@@ -5,10 +5,13 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
+import wonit.chainone.backend.domain.log.enums.LogTargetType;
 import wonit.chainone.backend.global.common.BaseEntity;
 
 @Getter
@@ -35,6 +38,11 @@ public class Log extends BaseEntity {
     @Column(name = "target_id")
     private Long targetId;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "target_type", length = 50)
+    private LogTargetType targetType;
+
     @Column(name = "request_id")
     private String requestId;
 
@@ -52,6 +60,7 @@ public class Log extends BaseEntity {
             LogOutcome outcome,
             String reason,
             Long targetId,
+            LogTargetType targetType,
             String requestId,
             Company company,
             Employee employee
@@ -60,6 +69,7 @@ public class Log extends BaseEntity {
         this.outcome = outcome;
         this.reason = reason;
         this.targetId = targetId;
+        this.targetType = targetType;
         this.requestId = requestId;
         this.company = company;
         this.employee = employee;

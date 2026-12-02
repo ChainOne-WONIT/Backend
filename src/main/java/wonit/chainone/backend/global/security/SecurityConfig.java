@@ -8,17 +8,20 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -59,11 +62,25 @@ public class SecurityConfig {
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
+        var signupList = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
+                "/api/v1/employees/companies/signups");
+        var signupDetail = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
+                "/api/v1/employees/companies/{companyId}/signup");
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
+            AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
+            if (signupList.matches(request) || signupDetail.matches(request)) {
+                if (request.getHeader("Authorization") == null) {
+                    code = AuthErrorCode.TOKEN_NOT_EXIST;
+                } else if (error.getCause() instanceof JwtValidationException validation
+                        && validation.getErrors().stream().anyMatch(detail -> detail.getDescription() != null
+                                && detail.getDescription().startsWith("Jwt expired at"))) {
+                    code = AuthErrorCode.TOKEN_EXPIRED;
+                }
+            }
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(AuthErrorCode.TOKEN_INVALID, null));
+                    ApiResponse.onFailure(code, null));
         };
 
         http.csrf(csrf -> csrf.disable())
@@ -74,6 +91,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(signupList, signupDetail).hasRole("ADMIN")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
