@@ -13,6 +13,10 @@ import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
 
 public interface LimitApplicationRepository extends JpaRepository<LimitApplication, Long> {
+    long countByStatus(LimitApplicationStatus status);
+
+    long countByStatusIn(Collection<LimitApplicationStatus> statuses);
+
     @Query(value = """
             select a from LimitApplication a
             join fetch a.supplierCompany s join fetch a.buyerCompany
