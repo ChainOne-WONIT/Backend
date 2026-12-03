@@ -2,27 +2,27 @@ package wonit.chainone.backend.global.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -71,20 +71,23 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/locks"),
                 PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/logs"));
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
-            AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
-            if (employeeOperationsEndpoints.matches(request)) {
-                if (request.getHeader("Authorization") == null) {
-                    code = AuthErrorCode.TOKEN_NOT_EXIST;
-                } else if (error.getCause() instanceof JwtValidationException validation
-                        && validation.getErrors().stream().anyMatch(detail -> detail.getDescription() != null
-                                && detail.getDescription().startsWith("Jwt expired at"))) {
-                    code = AuthErrorCode.TOKEN_EXPIRED;
-                }
-            }
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            AuthErrorCode authError = AuthErrorCode.TOKEN_INVALID;
+            String authorization = request.getHeader("Authorization");
+            if (authorization == null || authorization.isBlank()) {
+                authError = AuthErrorCode.TOKEN_NOT_EXIST;
+            } else {
+                for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                    if (cause.getMessage() != null
+                            && cause.getMessage().toLowerCase(Locale.ROOT).contains("expired")) {
+                        authError = AuthErrorCode.TOKEN_EXPIRED;
+                        break;
+                    }
+                }
+            }
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(code, null));
+                    ApiResponse.onFailure(authError, null));
         };
 
         http.csrf(csrf -> csrf.disable())
@@ -94,7 +97,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
+                                "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/employees/review/dashboard").hasAnyRole("ADMIN", "REVIEWER")
+                        .requestMatchers("/api/v1/employees/review/**").hasRole("REVIEWER")
                         .requestMatchers(employeeOperationsEndpoints).hasRole("ADMIN")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
