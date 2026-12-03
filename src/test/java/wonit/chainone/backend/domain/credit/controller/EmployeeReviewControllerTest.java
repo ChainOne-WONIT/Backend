@@ -74,6 +74,14 @@ class EmployeeReviewControllerTest {
     }
 
     @Test
+    void adminCannotReadReviewApplications() throws Exception {
+        mockMvc.perform(get("/api/v1/employees/review/applications")
+                        .header("Authorization", bearer("EMPLOYEE", "ADMIN")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(reviewService);
+    }
+
+    @Test
     void reviewerCanFilterApplicationList() throws Exception {
         when(reviewService.applications(any(), any(), eq("신청"), eq(LimitApplicationStatus.REVIEWING),
                 eq(0), eq(20), any(Jwt.class)))
@@ -116,15 +124,16 @@ class EmployeeReviewControllerTest {
     @Test
     void validReasonIsPassedToAuditedView() throws Exception {
         when(reviewService.viewApplication(eq(31L), any(ReviewViewRequest.class), any(Jwt.class)))
-                .thenReturn(new ReviewApplicationDetailResponse(31L, "LA-31", null,
-                        LimitApplicationStatus.REVIEWING, null, null, null, null, null));
+                .thenReturn(new ReviewApplicationDetailResponse(31L, "신청기업", "발주기업", null,
+                        LimitApplicationStatus.REVIEWING, null, 0, null, List.of(),
+                        null, null, null, List.of(), null, null, null));
 
         mockMvc.perform(post("/api/v1/employees/review/applications/31/view")
                         .header("Authorization", bearer("EMPLOYEE", "REVIEWER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reasonCode\":\"LIMIT_REVIEW\",\"detailReason\":\"11월 신규 신청\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result.applicationNumber").value("LA-31"));
+                .andExpect(jsonPath("$.result.limitApplicationId").value(31));
         verify(reviewService).viewApplication(eq(31L),
                 argThat(request -> request.reasonCode().name().equals("LIMIT_REVIEW")), any(Jwt.class));
     }

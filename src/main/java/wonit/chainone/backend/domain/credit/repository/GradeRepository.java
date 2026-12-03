@@ -11,10 +11,22 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
     @Query("""
             select g from Grade g join fetch g.company
             where g.company.id in :companyIds
+              and g.triggerType = wonit.chainone.backend.domain.credit.enums.GradeTriggerType.APPLICATION
+              and g.calculatedAt = (
+                  select max(recent.calculatedAt) from Grade recent
+                  where recent.company.id = g.company.id
+                    and recent.triggerType = wonit.chainone.backend.domain.credit.enums.GradeTriggerType.APPLICATION)
+            order by g.calculatedAt desc, g.id desc
+            """)
+    List<Grade> findRecentForCompanies(@Param("companyIds") Collection<Long> companyIds);
+
+    @Query("""
+            select g from Grade g join fetch g.company
+            where g.company.id in :companyIds
               and g.calculatedAt = (
                   select max(recent.calculatedAt) from Grade recent
                   where recent.company.id = g.company.id)
             order by g.calculatedAt desc, g.id desc
             """)
-    List<Grade> findRecentForCompanies(@Param("companyIds") Collection<Long> companyIds);
+    List<Grade> findRecentAnyForCompanies(@Param("companyIds") Collection<Long> companyIds);
 }
