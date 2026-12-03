@@ -8,6 +8,6 @@ public record SignupApplicationSummaryResponse(
         String industry, LocalDateTime createdAt, OptionalConsents optionalConsents,
         CompanyStatus status, LocalDateTime decidedAt, String decidedBy, String rejectReason
 ) {
-    public record OptionalConsents(boolean financialInfo, boolean creditInfo) {
+    public record OptionalConsents(Boolean financialInfo, Boolean creditInfo) {
     }
 }

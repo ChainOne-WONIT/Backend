@@ -1,20 +1,19 @@
 package wonit.chainone.backend.domain.employee.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
-import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
-import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 
 @Component
 @RequiredArgsConstructor
 public class EmployeeOperationsAccess {
-    private final EmployeeRepository employeeRepository;
+    private final JdbcClient jdbcClient;
 
-    public Employee requireAdmin(Jwt jwt) {
+    public void requireAdmin(Jwt jwt) {
         if (jwt == null || !"EMPLOYEE".equals(jwt.getClaimAsString("accountType"))
                 || !"ADMIN".equals(jwt.getClaimAsString("role"))) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
@@ -29,8 +28,12 @@ public class EmployeeOperationsAccess {
         } catch (NumberFormatException exception) {
             throw new GeneralException(AuthErrorCode.TOKEN_INVALID);
         }
-        return employeeRepository.findById(employeeId)
-                .filter(employee -> employee.getRole() == EmployeeRole.ADMIN)
-                .orElseThrow(() -> new GeneralException(AuthErrorCode.ACCESS_DENIED));
+        var role = jdbcClient.sql("select role from employee where employee_id = :employeeId")
+                .param("employeeId", employeeId)
+                .query(String.class)
+                .optional();
+        if (role.filter(EmployeeRole.ADMIN.name()::equals).isEmpty()) {
+            throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
+        }
     }
 }

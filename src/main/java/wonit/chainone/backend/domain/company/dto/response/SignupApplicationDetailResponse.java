@@ -11,10 +11,10 @@ public record SignupApplicationDetailResponse(
         String contactPhone, String contactEmail, String loginId, List<TermConsent> terms,
         NotificationPreferences notifications, List<SignupCheck> checks
 ) {
-    public record TermConsent(Long termId, String termTitle, boolean required, boolean agreed) {
+    public record TermConsent(Long termId, String termTitle, Boolean required, Boolean agreed) {
     }
 
-    public record SignupCheck(String label, String result, boolean ok) {
+    public record SignupCheck(String label, String result, Boolean ok) {
     }
 
     public record NotificationPreferences(Channels orderProgress, Channels riskAlert) {

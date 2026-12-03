@@ -63,22 +63,13 @@ public class SecurityConfig {
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
-        var signupList = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
-                "/api/v1/employees/companies/signups");
-        var signupDetail = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
-                "/api/v1/employees/companies/{companyId}/signup");
-        var signupApproval = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
-                "/api/v1/employees/companies/{companyId}/approve");
-        var signupRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
-                "/api/v1/employees/companies/{companyId}/reject");
-        var accountList = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET,
-                "/api/v1/employees/companies/locks");
-        var accountUnlock = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
-                "/api/v1/employees/companies/{companyId}/unlock");
         var employeeOperationsEndpoints = new OrRequestMatcher(
-                signupList, signupDetail, signupApproval, signupRejection, accountList, accountUnlock,
-                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/logs"),
-                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/api/v1/employees/settings"));
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/signups"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/{companyId}/signup"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/employees/companies/{companyId}/approve"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/employees/companies/{companyId}/reject"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/locks"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/logs"));
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             AuthErrorCode code = AuthErrorCode.TOKEN_INVALID;
             if (employeeOperationsEndpoints.matches(request)) {

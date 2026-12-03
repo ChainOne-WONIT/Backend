@@ -2,13 +2,15 @@ package wonit.chainone.backend.domain.operations;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
@@ -16,7 +18,7 @@ import wonit.chainone.backend.global.code.GeneralSuccessCode;
 @RestController
 @RequestMapping("/api/v1/employees")
 @RequiredArgsConstructor
-@Tag(name = "은행 운영 - 기록 및 설정")
+@Tag(name = "은행 운영 - 처리·조회 기록")
 public class EmployeeOperationsController {
     private final EmployeeOperationsService service;
 
@@ -28,12 +30,5 @@ public class EmployeeOperationsController {
             @RequestParam(defaultValue = "") String target, @RequestParam(required = false) Integer size) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
                 service.findLogs(jwt, from, to, employeeName, actionType, target, size));
-    }
-
-    @PutMapping("/settings")
-    @Operation(summary = "운영 설정값 저장")
-    public ApiResponse<OperationsSettings> saveSettings(@AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody OperationsSettings settings) {
-        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(), service.saveSettings(jwt, settings));
     }
 }

@@ -41,7 +41,7 @@ public class EmployeeCompanySignupController {
     }
 
     @GetMapping("/{companyId}/signup")
-    @Operation(summary = "가입 신청 상세 조회", description = "ADMIN 전용. reason은 가입 심사, 고객 문의 대응, 사후 점검 중 하나이며 조회 기록을 남깁니다. notifications는 미저장으로 null입니다.")
+    @Operation(summary = "가입 신청 상세 조회", description = "ADMIN 전용. reason은 가입 심사, 고객 문의 대응, 사후 점검 중 하나입니다. notifications는 null입니다.")
     public ApiResponse<SignupApplicationDetailResponse> findSignup(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("companyId") Long companyId,
@@ -51,14 +51,14 @@ public class EmployeeCompanySignupController {
     }
 
     @PostMapping("/{companyId}/approve")
-    @Operation(summary = "기업 가입 승인", description = "ADMIN이 승인 대기 중인 가입 신청을 승인하고 처리 기록을 남깁니다.")
+    @Operation(summary = "기업 가입 승인", description = "ADMIN이 승인 대기 중인 가입 신청을 승인합니다. 결정 이력 필드는 null입니다.")
     public ApiResponse<SignupApprovalResponse> approveSignup(
             @AuthenticationPrincipal Jwt jwt, @PathVariable("companyId") Long companyId) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(), signupService.approveSignup(jwt, companyId));
     }
 
     @PostMapping("/{companyId}/reject")
-    @Operation(summary = "기업 가입 반려", description = "ADMIN이 승인 대기 중인 가입 신청을 반려하고 사유를 기록합니다.")
+    @Operation(summary = "기업 가입 반려", description = "ADMIN이 승인 대기 중인 가입 신청을 반려합니다. 사유는 필수 입력이며 저장하지 않습니다.")
     public ApiResponse<SignupRejectionResponse> rejectSignup(
             @AuthenticationPrincipal Jwt jwt, @PathVariable("companyId") Long companyId,
             @Valid @RequestBody SignupRejectionRequest request) {
