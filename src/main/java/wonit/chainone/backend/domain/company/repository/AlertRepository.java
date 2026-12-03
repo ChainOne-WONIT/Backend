@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,4 +22,21 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
             where a.endAt is null or a.endAt > :now
             """)
     long countActiveCompanies(@Param("now") LocalDateTime now);
+
+    @Query("""
+            select a from Alert a join fetch a.company
+            where a.company.id in :companyIds and (a.endAt is null or a.endAt > :now)
+            order by a.totalScore desc, a.id desc
+            """)
+    List<Alert> findCurrentByCompanies(@Param("companyIds") Collection<Long> companyIds,
+                                       @Param("now") LocalDateTime now);
+
+    @Query("""
+            select a from Alert a join fetch a.company
+            where a.company.id in :companyIds and a.endAt <= :now and a.endAt >= :since
+            order by a.endAt desc, a.id desc
+            """)
+    List<Alert> findResolvedByCompanies(@Param("companyIds") Collection<Long> companyIds,
+                                        @Param("since") LocalDateTime since,
+                                        @Param("now") LocalDateTime now);
 }
