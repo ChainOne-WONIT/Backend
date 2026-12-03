@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -136,6 +138,34 @@ public class GlobalExceptionHandler {
                         errorCode,
                         "입력값이 잘못되었습니다. JSON 형식을 확인해주세요."
                 ));
+    }
+
+    /**
+     * 필수 @RequestParam 누락 처리
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMissingParameter(MissingServletRequestParameterException e) {
+        BaseErrorCode errorCode = GeneralErrorCode.INVALID_PARAMETER;
+        log.warn("Missing request parameter: {}", e.getParameterName());
+        return ResponseEntity.status(errorCode.getHttpStatus())
+                .body(ApiResponse.onFailure(errorCode, e.getParameterName() + " 값이 필요합니다."));
+    }
+
+    /**
+     * 컨트롤러 메서드 파라미터 제약 조건(@NotBlank 등) 검증 실패 처리
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiResponse<Object>> handleHandlerMethodValidation(HandlerMethodValidationException e) {
+        List<String> errors = e.getParameterValidationResults()
+                .stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> String.format("[%s] %s",
+                                result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
+                .toList();
+        log.warn("Parameter validation failed: {}", errors);
+        BaseErrorCode errorCode = GeneralErrorCode.INVALID_PARAMETER;
+        return ResponseEntity.status(errorCode.getHttpStatus())
+                .body(ApiResponse.onFailure(errorCode, errors));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
