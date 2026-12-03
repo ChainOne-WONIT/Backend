@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.company.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
@@ -39,6 +40,20 @@ class CompanySignupServiceTest {
     @Mock CompanyTermRepository companyTermRepository;
     @Mock PasswordEncoder passwordEncoder;
     @InjectMocks CompanySignupService service;
+
+    @Test
+    void checkLoginIdIsAvailableWhenNotUsed() {
+        when(companyRepository.existsByLoginId("company1")).thenReturn(false);
+
+        assertTrue(service.checkLoginId("company1").available());
+    }
+
+    @Test
+    void checkLoginIdIsUnavailableWhenAlreadyUsed() {
+        when(companyRepository.existsByLoginId("company1")).thenReturn(true);
+
+        assertFalse(service.checkLoginId("company1").available());
+    }
 
     @Test
     void signupStoresPendingCompanyAndConsents() {
