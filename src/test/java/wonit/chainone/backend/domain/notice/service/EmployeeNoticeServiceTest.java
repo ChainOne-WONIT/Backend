@@ -60,7 +60,6 @@ class EmployeeNoticeServiceTest {
         assertEquals(List.of("심사", "여신", "운영"), first.audience());
         assertEquals(LocalDate.of(2026, 11, 20), first.postedAt());
         assertEquals("박서진", first.author());
-        assertEquals(4L, first.companyId());
 
         NoticeListResponse.Notice second = result.notices().get(1);
         assertEquals("", second.title());

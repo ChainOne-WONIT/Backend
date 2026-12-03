@@ -203,7 +203,7 @@ public class OrderChainService {
         }
 
         Order root = path.getFirst();
-        return new OrderChainResponse(root.getId(), path.getLast().getId(), root.getBuyer().getCompanyName(),
+        return new OrderChainResponse(root.getId(), root.getBuyer().getCompanyName(),
                 root.getOrderAmount(), loanBalance, nodes, chainOrders);
     }
 }

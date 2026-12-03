@@ -96,19 +96,20 @@ class BankCommonControllerTest {
     void reviewerCanReadNotices() throws Exception {
         when(noticeService.notices(any(Jwt.class))).thenReturn(new NoticeListResponse(List.of(
                 new NoticeListResponse.Notice(3L, "공지", "경보 단계 기준 변경", List.of("심사", "여신", "운영"),
-                        LocalDate.of(2026, 11, 20), "박서진", null, List.of("본문"))), List.of()));
+                        LocalDate.of(2026, 11, 20), "박서진", List.of("본문"))), List.of()));
 
         mockMvc.perform(get("/api/v1/employees/notices").header("Authorization", bearer("EMPLOYEE", "REVIEWER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.notices[0].noticeId").value(3))
                 .andExpect(jsonPath("$.result.notices[0].postedAt").value("2026-11-20"))
+                .andExpect(jsonPath("$.result.notices[0].companyId").doesNotExist())
                 .andExpect(jsonPath("$.result.rules").isEmpty());
     }
 
     @Test
     void chainsAcceptRepeatedCompanyNameAndTier() throws Exception {
         when(orderChainService.chains(eq(List.of("청운테크(주)", "동진산업(주)")), eq("3차"), any(Jwt.class)))
-                .thenReturn(List.of(new OrderChainResponse(1001L, 1003L, "한성모터스(주)",
+                .thenReturn(List.of(new OrderChainResponse(1001L, "한성모터스(주)",
                         new BigDecimal("1000000000"), new BigDecimal("900000000"),
                         List.of(new OrderChainResponse.Node(1L, "한성모터스(주)", "시작 기업", "정상")),
                         List.of(new OrderChainResponse.ChainOrder(1001L, "PO-1001", "한성모터스(주)",
@@ -122,6 +123,7 @@ class BankCommonControllerTest {
                         .header("Authorization", bearer("EMPLOYEE", "REVIEWER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result[0].rootOrderId").value(1001))
+                .andExpect(jsonPath("$.result[0].leafOrderId").doesNotExist())
                 .andExpect(jsonPath("$.result[0].nodes[0].tier").value("시작 기업"))
                 .andExpect(jsonPath("$.result[0].orders[0].loan.status").value("EXECUTED"));
     }

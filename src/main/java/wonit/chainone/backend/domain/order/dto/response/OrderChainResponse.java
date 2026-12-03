@@ -6,7 +6,6 @@ import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 
 public record OrderChainResponse(
         Long rootOrderId,
-        Long leafOrderId,
         String rootCompanyName,
         BigDecimal orderTotal,
         BigDecimal loanBalance,

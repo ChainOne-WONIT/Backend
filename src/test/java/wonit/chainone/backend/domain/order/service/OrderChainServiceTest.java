@@ -79,7 +79,7 @@ class OrderChainServiceTest {
         assertEquals(2, result.size());
         OrderChainResponse main = result.getFirst();
         assertEquals(1001L, main.rootOrderId());
-        assertEquals(1003L, main.leafOrderId());
+        assertEquals(1003L, leafOrderId(main));
         assertEquals("한성모터스(주)", main.rootCompanyName());
         assertEquals(new BigDecimal("1000000000"), main.orderTotal());
         // (5억 - 1억 상환) + 연체 8천만, 승인 대기(REQUESTED)는 빼고 계산
@@ -95,7 +95,7 @@ class OrderChainServiceTest {
 
         OrderChainResponse branched = result.get(1);
         assertEquals(1001L, branched.rootOrderId());
-        assertEquals(1004L, branched.leafOrderId());
+        assertEquals(1004L, leafOrderId(branched));
         assertEquals(List.of("한성모터스(주)", "에이스정밀(주)", "대한부품(주)"),
                 branched.nodes().stream().map(OrderChainResponse.Node::companyName).toList());
     }
@@ -107,7 +107,7 @@ class OrderChainServiceTest {
 
         List<OrderChainResponse> result = service.chains(List.of("에이스정밀(주)", " 동진산업(주) "), null, jwt);
 
-        assertEquals(List.of(1003L), result.stream().map(OrderChainResponse::leafOrderId).toList());
+        assertEquals(List.of(1003L), result.stream().map(OrderChainServiceTest::leafOrderId).toList());
     }
 
     @Test
@@ -117,9 +117,9 @@ class OrderChainServiceTest {
 
         assertEquals(2, service.chains(List.of("에이스정밀(주)"), "1차", jwt).size());
         assertEquals(List.of(1003L), service.chains(List.of("동진산업(주)"), "3차", jwt).stream()
-                .map(OrderChainResponse::leafOrderId).toList());
+                .map(OrderChainServiceTest::leafOrderId).toList());
         assertEquals(List.of(1003L), service.chains(null, "3차", jwt).stream()
-                .map(OrderChainResponse::leafOrderId).toList());
+                .map(OrderChainServiceTest::leafOrderId).toList());
     }
 
     @Test
@@ -136,6 +136,11 @@ class OrderChainServiceTest {
                 () -> service.chains(null, "4단계", jwt));
         assertEquals(GeneralErrorCode.INVALID_PARAMETER, error.getErrorCode());
         verifyNoInteractions(orders);
+    }
+
+    // 체인의 마지막 발주 (응답에서 leafOrderId를 뺐으므로 orders의 끝에서 꺼낸다)
+    private static Long leafOrderId(OrderChainResponse chain) {
+        return chain.orders().getLast().orderId();
     }
 
     private void stubEmptyLoansAndAlerts() {

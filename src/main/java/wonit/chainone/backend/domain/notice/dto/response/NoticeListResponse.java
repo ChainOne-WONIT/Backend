@@ -14,7 +14,6 @@ public record NoticeListResponse(
             List<String> audience,
             LocalDate postedAt,
             String author,
-            Long companyId,
             List<String> body
     ) {
     }

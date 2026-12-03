@@ -50,7 +50,6 @@ public class EmployeeNoticeService {
                 ALL_AUDIENCE,
                 log.getCreatedAt() == null ? null : log.getCreatedAt().toLocalDate(),
                 log.getEmployee() == null ? null : log.getEmployee().getName(),
-                log.getCompany() == null ? null : log.getCompany().getId(),
                 body);
     }
 }
