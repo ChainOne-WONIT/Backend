@@ -32,7 +32,7 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/test/protected"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+                .andExpect(jsonPath("$.code").value("TOKEN_NOT_EXIST"));
     }
 
     @Test
