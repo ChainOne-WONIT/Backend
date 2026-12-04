@@ -10,6 +10,16 @@ import wonit.chainone.backend.domain.log.entity.Log;
 
 public interface LogRepository extends JpaRepository<Log, Long> {
     @Query("""
+            select l from Log l join fetch l.employee
+            where l.targetId = :applicationId
+              and l.actionType in (wonit.chainone.backend.domain.log.enums.LogActionType.APPROVE,
+                                   wonit.chainone.backend.domain.log.enums.LogActionType.REJECT)
+              and l.outcome = wonit.chainone.backend.domain.log.enums.LogOutcome.SUCCESS
+            order by l.createdAt desc, l.id desc
+            """)
+    List<Log> findDecisions(@Param("applicationId") Long applicationId, Pageable pageable);
+
+    @Query("""
             select l from Log l where l.employee.id = :employeeId
             order by l.createdAt desc, l.id desc
             """)
@@ -29,9 +39,6 @@ public interface LogRepository extends JpaRepository<Log, Long> {
             select count(l) from Log l
             where l.employee.id = :employeeId
               and l.createdAt >= :fromAt and l.createdAt < :untilAt
-              and l.outcome = wonit.chainone.backend.domain.log.enums.LogOutcome.SUCCESS
-              and l.actionType in (wonit.chainone.backend.domain.log.enums.LogActionType.APPROVE,
-                                   wonit.chainone.backend.domain.log.enums.LogActionType.REJECT)
             """)
     long countTodayProcessed(@Param("employeeId") Long employeeId,
                              @Param("fromAt") LocalDateTime fromAt,
