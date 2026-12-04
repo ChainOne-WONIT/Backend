@@ -57,7 +57,7 @@ public class EmployeeReviewController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ApiResponse.onSuccess("한도 신청 목록을 조회했습니다.",
+        return ApiResponse.onSuccess("성공적으로 처리되었습니다.",
                 reviewService.applications(from, to, companyName, status, page, size, jwt));
     }
 
@@ -68,7 +68,7 @@ public class EmployeeReviewController {
             @Valid @RequestBody ReviewViewRequest request,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ApiResponse.onSuccess("한도 신청 상세를 조회했습니다.",
+        return ApiResponse.onSuccess("성공적으로 처리되었습니다.",
                 reviewService.viewApplication(applicationId, request, jwt));
     }
 }

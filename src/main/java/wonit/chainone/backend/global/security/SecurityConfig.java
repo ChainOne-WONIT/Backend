@@ -2,6 +2,7 @@ package wonit.chainone.backend.global.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,8 +63,21 @@ public class SecurityConfig {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            AuthErrorCode authError = AuthErrorCode.TOKEN_INVALID;
+            String authorization = request.getHeader("Authorization");
+            if (authorization == null || authorization.isBlank()) {
+                authError = AuthErrorCode.TOKEN_NOT_EXIST;
+            } else {
+                for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                    if (cause.getMessage() != null
+                            && cause.getMessage().toLowerCase(Locale.ROOT).contains("expired")) {
+                        authError = AuthErrorCode.TOKEN_EXPIRED;
+                        break;
+                    }
+                }
+            }
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(AuthErrorCode.TOKEN_INVALID, null));
+                    ApiResponse.onFailure(authError, null));
         };
 
         http.csrf(csrf -> csrf.disable())
@@ -73,9 +87,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
+                                "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/companies/loans", "/api/v1/companies/limit-applications",
                                 "/api/v1/companies/grade").hasRole("COMPANY")
+                        .requestMatchers("/api/v1/employees/review/dashboard").hasAnyRole("ADMIN", "REVIEWER")
+                        .requestMatchers("/api/v1/employees/review/**").hasRole("REVIEWER")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
