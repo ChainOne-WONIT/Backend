@@ -60,7 +60,7 @@ class EmployeeLogServiceTest {
         when(employees.findById(7L)).thenReturn(Optional.of(reviewer));
         LocalDateTime since = LocalDateTime.of(2026, 11, 1, 9, 0);
         Log view = log(120L, LogActionType.VIEW_EVALUATION, 31L, "LIMIT_REVIEW");
-        Log viewWithDetail = log(119L, LogActionType.VIEW_EVALUATION, 31L, "OTHER: 재확인");
+        Log viewWithDetail = log(119L, LogActionType.VIEW_EVALUATION, 31L, "CUSTOMER_INQUIRY: 재확인");
         Log approve = log(97L, LogActionType.APPROVE, 31L, null);
         Log reject = log(96L, LogActionType.REJECT, 31L, "서류 미비");
         when(logs.findMyLogs(eq(7L), eq(since), any(Pageable.class)))
@@ -74,7 +74,7 @@ class EmployeeLogServiceTest {
 
         assertEquals(List.of(
                 "LA-31 동진산업(주) · 심사 상세 조회 (사유: 한도 심사)",
-                "LA-31 동진산업(주) · 심사 상세 조회 (사유: 기타 - 재확인)",
+                "LA-31 동진산업(주) · 심사 상세 조회 (사유: 고객 문의 대응 - 재확인)",
                 "LA-31 동진산업(주) · 한도 심사 통과로 확정",
                 "LA-31 동진산업(주) · 한도 심사 반려 (사유: 서류 미비)"),
                 result.stream().map(EmployeeLogResponse::content).toList());
