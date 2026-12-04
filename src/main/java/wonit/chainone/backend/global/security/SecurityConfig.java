@@ -2,6 +2,7 @@ package wonit.chainone.backend.global.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,8 +11,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -64,8 +63,21 @@ public class SecurityConfig {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            AuthErrorCode authError = AuthErrorCode.TOKEN_INVALID;
+            String authorization = request.getHeader("Authorization");
+            if (authorization == null || authorization.isBlank()) {
+                authError = AuthErrorCode.TOKEN_NOT_EXIST;
+            } else {
+                for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                    if (cause.getMessage() != null
+                            && cause.getMessage().toLowerCase(Locale.ROOT).contains("expired")) {
+                        authError = AuthErrorCode.TOKEN_EXPIRED;
+                        break;
+                    }
+                }
+            }
             jsonMapper.writeValue(response.getOutputStream(),
-                    ApiResponse.onFailure(resolveAuthErrorCode(error), null));
+                    ApiResponse.onFailure(authError, null));
         };
 
         http.csrf(csrf -> csrf.disable())
@@ -75,7 +87,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
+                                "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/employees/review/dashboard").hasAnyRole("ADMIN", "REVIEWER")
+                        .requestMatchers("/api/v1/employees/review/**").hasRole("REVIEWER")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
@@ -90,17 +105,5 @@ public class SecurityConfig {
                                     ApiResponse.onFailure(AuthErrorCode.ACCESS_DENIED, null));
                         }));
         return http.build();
-    }
-
-    // 토큰 없음/만료/위조를 구분해 응답 코드를 정한다.
-    static AuthErrorCode resolveAuthErrorCode(AuthenticationException error) {
-        if (!(error instanceof OAuth2AuthenticationException)) {
-            return AuthErrorCode.TOKEN_NOT_EXIST;
-        }
-        String message = error.getMessage();
-        if (message != null && message.contains("expired")) {
-            return AuthErrorCode.TOKEN_EXPIRED;
-        }
-        return AuthErrorCode.TOKEN_INVALID;
     }
 }
