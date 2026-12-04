@@ -143,5 +143,8 @@ public class Company extends BaseEntity {
         this.reportCode = reportCode;
         this.alertCode = alertCode;
     }
-}
 
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+}
