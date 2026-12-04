@@ -61,3 +61,11 @@ after a partial Hibernate update), do not rerun the `ADD COLUMN` statement.
 Backfill the existing column first, then apply the final `ALTER TABLE` from
 `20261201_add_limit_application_number.sql`. MySQL DDL commits implicitly, so
 do not assume a transaction will roll back a partially applied schema change.
+
+For the review list's `excludeReason` field, run
+`20261203_add_limit_application_exclude_reason.sql` once if the column is absent.
+For the review detail's basis order, run
+`20261203_add_limit_application_basis_order.sql` once if `basis_order_id` is absent.
+Existing rejected applications have no stored reason and return `null` until
+their reasons are backfilled. The application currently uses Hibernate schema
+update, but environments with managed migrations must apply this SQL first.

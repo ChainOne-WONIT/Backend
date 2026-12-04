@@ -22,8 +22,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.dto.request.CompanySignupRequest;
 import wonit.chainone.backend.domain.company.dto.request.TermConsentRequest;
+import wonit.chainone.backend.domain.company.dto.request.SignupNotificationPreferences;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.enums.Industry;
 import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
@@ -67,6 +69,11 @@ class CompanySignupServiceTest {
         Company company = companyCaptor.getValue();
         assertEquals("bcrypt-hash", company.getPassword());
         assertEquals(CompanyStatus.PENDING, company.getStatus());
+        assertEquals(Industry.AUTO_PARTS, company.getIndustry());
+        assertEquals(true, company.getOrderProgressEmail());
+        assertEquals(true, company.getOrderProgressSms());
+        assertEquals(true, company.getSupplyChainRiskEmail());
+        assertEquals(false, company.getSupplyChainRiskSms());
         assertFalse(company.getLocked());
         assertEquals("담당자", company.getContactName());
         assertEquals("contact@example.com", company.getContactEmail());
@@ -95,10 +102,18 @@ class CompanySignupServiceTest {
     }
 
     @Test
+    void businessNumberAvailabilityNormalizesHyphens() {
+        when(companyRepository.existsByBusinessNumber("1234567890")).thenReturn(true);
+
+        assertFalse(service.businessNumberAvailability("123-45-67890").available());
+        verify(companyRepository).existsByBusinessNumber("1234567890");
+    }
+
+    @Test
     void passwordConfirmationMustMatch() {
         CompanySignupRequest mismatched = new CompanySignupRequest("1234567890", "company1", "secret",
-                "different", "테스트 기업", "대표자", "제조업", "12345", "서울특별시", "101호",
-                "담당자", null, "01012345678", "contact@example.com",
+                "different", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
+                "담당자", null, "01012345678", "contact@example.com", preferences(),
                 List.of(new TermConsentRequest(1L, true)));
 
         GeneralException error = assertThrows(GeneralException.class, () -> service.signup(mismatched));
@@ -120,8 +135,8 @@ class CompanySignupServiceTest {
     @Test
     void formattedBusinessNumberChecksExistingDigits() {
         CompanySignupRequest formatted = new CompanySignupRequest("123-45-67890", "company1", "secret",
-                "secret", "테스트 기업", "대표자", "제조업", "12345", "서울특별시", "101호",
-                "담당자", null, "01012345678", "contact@example.com",
+                "secret", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
+                "담당자", null, "01012345678", "contact@example.com", preferences(),
                 List.of(new TermConsentRequest(1L, true)));
         when(companyRepository.existsByBusinessNumber("1234567890")).thenReturn(true);
 
@@ -187,8 +202,12 @@ class CompanySignupServiceTest {
 
     private CompanySignupRequest request(List<TermConsentRequest> consents) {
         return new CompanySignupRequest("1234567890", "company1", "secret", "secret", "테스트 기업",
-                "대표자", "제조업", "12345", "서울특별시", "101호", "담당자", null,
-                "01012345678", "contact@example.com", consents);
+                "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호", "담당자", null,
+                "01012345678", "contact@example.com", preferences(), consents);
+    }
+
+    private SignupNotificationPreferences preferences() {
+        return new SignupNotificationPreferences(true, true, true, false);
     }
 
     private Term term(Long id, boolean required) {
