@@ -15,7 +15,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import wonit.chainone.backend.domain.company.entity.Company;
-import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.term.dto.response.TermConsentResponse;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
 import wonit.chainone.backend.domain.term.entity.Term;
@@ -28,7 +27,6 @@ import wonit.chainone.backend.global.exception.GeneralException;
 class CompanyTermServiceTest {
     @Mock TermRepository termRepository;
     @Mock CompanyTermRepository companyTermRepository;
-    @Mock CompanyRepository companyRepository;
     @Mock Company company;
     @InjectMocks CompanyTermService service;
 
@@ -51,15 +49,23 @@ class CompanyTermServiceTest {
     }
 
     @Test
-    void createsRowWhenTermWasAddedAfterSignup() {
+    void rejectsWhenCompanyHasNoConsentRow() {
         when(termRepository.findById(5L)).thenReturn(Optional.of(term(true, false)));
         when(companyTermRepository.findByCompanyIdAndTermId(1L, 5L)).thenReturn(Optional.empty());
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
-        when(companyTermRepository.saveAndFlush(any(CompanyTerm.class))).thenAnswer(call -> call.getArgument(0));
 
-        TermConsentResponse response = service.changeConsent(1L, 5L, true);
+        GeneralException error = assertThrows(GeneralException.class, () -> service.changeConsent(1L, 5L, true));
+        assertEquals(TermErrorCode.TERM_NOT_FOUND, error.getErrorCode());
+        verify(companyTermRepository, never()).saveAndFlush(any());
+    }
 
-        assertEquals(true, response.agreed());
+    @Test
+    void termWithoutRequiredFlagIsChangeable() {
+        CompanyTerm existing = CompanyTerm.builder().company(company).agreed(true).build();
+        when(termRepository.findById(5L)).thenReturn(Optional.of(term(true, null)));
+        when(companyTermRepository.findByCompanyIdAndTermId(1L, 5L)).thenReturn(Optional.of(existing));
+        when(companyTermRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        assertFalse(service.changeConsent(1L, 5L, false).agreed());
     }
 
     @Test
