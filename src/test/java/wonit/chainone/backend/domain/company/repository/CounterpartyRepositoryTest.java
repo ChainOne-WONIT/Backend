@@ -12,6 +12,7 @@ import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.enums.Industry;
 import wonit.chainone.backend.BackendApplication;
 
 @DataJpaTest
@@ -73,21 +74,25 @@ class CounterpartyRepositoryTest {
     @Test
     void searchesPublicFieldsAndFiltersIneligibleCompanies() {
         var self = save("정밀-self", CompanyStatus.APPROVED);
-        var peer = save("에이스정밀", CompanyStatus.APPROVED, "자동차 가공", "124-81-20011");
+        var peer = save("에이스정밀", CompanyStatus.APPROVED, Industry.AUTO_PARTS, "124-81-20011");
         var pending = save("정밀-pending", CompanyStatus.PENDING);
         var rejected = save("정밀-rejected", CompanyStatus.REJECTED);
-        for (String query : java.util.List.of("", "정밀", "차 가", "81-200", "81200")) {
+        for (String query : java.util.List.of("", "정밀", "차 부품", "81-200", "81200")) {
             assertThat(companies.searchCompanies(self.getId(), CompanyStatus.APPROVED, query))
                     .extracting(PublicCompanyResponse::companyId).contains(peer.getId())
                     .doesNotContain(self.getId(), pending.getId(), rejected.getId());
         }
+        assertThat(companies.searchCompanies(self.getId(), CompanyStatus.APPROVED, "차 부품"))
+                .extracting(PublicCompanyResponse::industry).containsExactly(Industry.AUTO_PARTS.getLabel());
+        assertThat(companies.findPublicDetail(peer.getId(), self.getId(), CompanyStatus.APPROVED).orElseThrow()
+                .company().industry()).isEqualTo(Industry.AUTO_PARTS.getLabel());
         for (String query : java.util.List.of("없는기업", "%", "_")) {
             assertThat(companies.searchCompanies(self.getId(), CompanyStatus.APPROVED, query))
                     .extracting(PublicCompanyResponse::companyId).doesNotContain(peer.getId());
         }
     }
 
-    private Company save(String name, CompanyStatus status, String industry, String businessNumber) {
+    private Company save(String name, CompanyStatus status, Industry industry, String businessNumber) {
         return companies.save(Company.builder().companyName(name).loginId("test-counterparty-" + name)
                 .industry(industry).businessNumber(businessNumber).password("unused").status(status).build());
     }
