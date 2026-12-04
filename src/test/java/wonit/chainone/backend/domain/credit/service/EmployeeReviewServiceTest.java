@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -28,9 +30,15 @@ import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.dto.request.ReviewViewReason;
 import wonit.chainone.backend.domain.credit.dto.request.ReviewViewRequest;
+import wonit.chainone.backend.domain.credit.entity.ApplicationConsent;
+import wonit.chainone.backend.domain.credit.entity.CreditLimit;
+import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
+import wonit.chainone.backend.domain.credit.enums.GradeStatus;
+import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
 import wonit.chainone.backend.domain.credit.exception.ReviewErrorCode;
+import wonit.chainone.backend.domain.credit.repository.ApplicationConsentRepository;
 import wonit.chainone.backend.domain.credit.repository.CreditLimitRepository;
 import wonit.chainone.backend.domain.credit.repository.GradeRepository;
 import wonit.chainone.backend.domain.credit.repository.LimitApplicationRepository;
@@ -44,12 +52,15 @@ import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
+import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.term.entity.Term;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeReviewServiceTest {
     @Mock LimitApplicationRepository applications;
     @Mock GradeRepository grades;
+    @Mock ApplicationConsentRepository consents;
     @Mock AlertRepository alerts;
     @Mock CreditLimitRepository limits;
     @Mock LoanRepository loans;
@@ -63,7 +74,7 @@ class EmployeeReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmployeeReviewService(applications, grades, alerts, limits,
+        service = new EmployeeReviewService(applications, grades, consents, alerts, limits,
                 loans, repayments, logs, employees, companies, "20000000000");
         reviewer = Employee.builder().employeeNumber("E7").role(EmployeeRole.REVIEWER).build();
         ReflectionTestUtils.setField(reviewer, "id", 7L);
@@ -117,18 +128,75 @@ class EmployeeReviewServiceTest {
     }
 
     @Test
+    void approvedApplicationListContainsGradeAndLimit() {
+        when(employees.findById(7L)).thenReturn(Optional.of(reviewer));
+        Company applicant = company(1L, "신청기업");
+        Company buyer = company(2L, "발주기업");
+        Account account = Account.builder().company(applicant).bankCode("001").accountCode("123").build();
+        CreditInfo creditInfo = CreditInfo.builder().company(applicant).build();
+        LimitApplication application = LimitApplication.builder()
+                .supplierCompany(applicant).buyerCompany(buyer).account(account).creditInfo(creditInfo)
+                .status(LimitApplicationStatus.APPROVED).build();
+        ReflectionTestUtils.setField(application, "id", 31L);
+        Grade grade = Grade.builder().company(applicant).gradeStatus(GradeStatus.WATCH)
+                .defaultProbability(new BigDecimal("0.094"))
+                .calculatedAt(LocalDateTime.of(2026, 11, 20, 9, 0))
+                .triggerType(GradeTriggerType.APPLICATION).build();
+        CreditLimit limit = CreditLimit.builder().limitApplication(application)
+                .approvedAmount(new BigDecimal("800000000")).usedAmount(BigDecimal.ZERO)
+                .startDate(LocalDate.of(2026, 11, 20)).endDate(LocalDate.of(2027, 11, 20)).build();
+        when(applications.search(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(application)));
+        when(grades.findRecentForCompanies(List.of(1L))).thenReturn(List.of(grade));
+        when(limits.findByLimitApplicationIdIn(List.of(31L))).thenReturn(List.of(limit));
+
+        var response = service.applications(null, null, null, null, 0, 20, reviewerJwt());
+
+        assertEquals(1, response.totalElements());
+        assertEquals(31L, response.content().getFirst().limitApplicationId());
+        assertEquals(new BigDecimal("0.094"), response.content().getFirst().defaultProbability());
+        assertEquals(new BigDecimal("800000000"), response.content().getFirst().approvedAmount());
+        assertEquals(LocalDate.of(2027, 11, 20), response.content().getFirst().endDate());
+    }
+
+    @Test
     void viewSavesEmployeeReasonBeforeReturningDetail() {
         when(employees.findById(7L)).thenReturn(Optional.of(reviewer));
         Company applicant = company(1L, "신청기업");
         Company buyer = company(2L, "발주기업");
-        CreditInfo creditInfo = CreditInfo.builder().company(applicant).build();
+        Company upstream = company(3L, "상위기업");
+        Order parentOrder = Order.builder().orderNumber("PO-PARENT")
+                .buyer(upstream).supplier(buyer).itemName("원자재").orderAmount(new BigDecimal("200000000"))
+                .build();
+        ReflectionTestUtils.setField(parentOrder, "id", 40L);
+        Order basisOrder = Order.builder().orderNumber("PO-1003")
+                .buyer(buyer).supplier(applicant).parentOrder(parentOrder)
+                .itemName("강판 절단").orderAmount(new BigDecimal("100000000"))
+                .quantity(new BigDecimal("6000")).deliveryDueDate(LocalDate.of(2026, 12, 20))
+                .deliveryLocation("발주기업 시흥공장").build();
+        ReflectionTestUtils.setField(basisOrder, "id", 41L);
+        CreditInfo creditInfo = CreditInfo.builder().company(applicant)
+                .hasDelinquency(false).hasTaxArrears(false).hasRehabilitation(false)
+                .hasBankruptcy(false).businessYears(5).delinquencyCount(0).build();
         ReflectionTestUtils.setField(creditInfo, "id", 11L);
         Account account = Account.builder().company(applicant).bankCode("001").accountCode("123").build();
         LimitApplication application = LimitApplication.builder()
                 .supplierCompany(applicant).buyerCompany(buyer).account(account).creditInfo(creditInfo)
+                .basisOrder(basisOrder)
                 .status(LimitApplicationStatus.REVIEWING).build();
         ReflectionTestUtils.setField(application, "id", 31L);
         when(applications.findDetailById(31L)).thenReturn(Optional.of(application));
+        LocalDateTime calculatedAt = LocalDateTime.of(2026, 11, 20, 9, 0);
+        Grade grade = Grade.builder().company(applicant).gradeStatus(GradeStatus.STABLE)
+                .defaultProbability(new BigDecimal("0.031")).calculatedAt(calculatedAt)
+                .triggerType(GradeTriggerType.APPLICATION).explanation("정상").build();
+        when(grades.findRecentForCompanies(List.of(1L))).thenReturn(List.of(grade));
+        Term term = Term.builder().termType("LIMIT").version("v1")
+                .termTitle("한도 약정").active(true).build();
+        ReflectionTestUtils.setField(term, "id", 9L);
+        ApplicationConsent consent = ApplicationConsent.builder().limitApplication(application)
+                .term(term).agreedAt(LocalDateTime.of(2026, 11, 20, 10, 0)).build();
+        when(consents.findByApplicationIdWithTerm(31L)).thenReturn(List.of(consent));
 
         var response = service.viewApplication(31L,
                 new ReviewViewRequest(ReviewViewReason.LIMIT_REVIEW, "11월 신규 신청 심사"), reviewerJwt());
@@ -139,8 +207,21 @@ class EmployeeReviewServiceTest {
         assertEquals(31L, log.getValue().getTargetId());
         assertEquals(reviewer, log.getValue().getEmployee());
         assertEquals("LIMIT_REVIEW: 11월 신규 신청 심사", log.getValue().getReason());
-        assertEquals(application.getApplicationNumber(), response.applicationNumber());
-        assertEquals("신청기업", response.applicant().companyName());
+        assertEquals(31L, response.limitApplicationId());
+        assertEquals("신청기업", response.supplierCompanyName());
+        assertEquals("123", response.account().accountCode());
+        assertEquals(GradeStatus.STABLE, response.grade().gradeStatus());
+        assertEquals(new BigDecimal("0.031"), response.grade().defaultProbability());
+        assertEquals(1, response.consentCount());
+        assertEquals(LocalDateTime.of(2026, 11, 20, 10, 0), response.consentAgreedAt());
+        assertEquals(true, response.checks().getFirst().ok());
+        assertEquals(null, response.checks().get(2).ok());
+        assertEquals("PO-1003", response.order().orderNumber());
+        assertEquals(new BigDecimal("6000"), response.order().quantity());
+        assertEquals("발주기업 시흥공장", response.order().deliveryLocation());
+        assertEquals("2차", response.chainTier());
+        assertEquals(List.of("상위기업", "발주기업", "신청기업"),
+                response.chainPath());
     }
 
     @Test
