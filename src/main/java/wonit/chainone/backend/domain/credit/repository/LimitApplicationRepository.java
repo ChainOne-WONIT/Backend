@@ -70,6 +70,7 @@ public interface LimitApplicationRepository extends JpaRepository<LimitApplicati
             select a from LimitApplication a
             join fetch a.supplierCompany join fetch a.buyerCompany
             join fetch a.creditInfo join fetch a.account
+            left join fetch a.basisOrder
             where a.id = :id
             """)
     Optional<LimitApplication> findDetailById(@Param("id") Long id);
