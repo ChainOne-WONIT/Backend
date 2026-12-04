@@ -35,8 +35,9 @@ public class EmployeeLogService {
 
     private static final Map<ReviewViewReason, String> VIEW_REASON_LABELS = Map.of(
             ReviewViewReason.LIMIT_REVIEW, "한도 심사",
-            ReviewViewReason.RISK_CHECK, "위험 점검",
-            ReviewViewReason.OTHER, "기타");
+            ReviewViewReason.GUARANTEE_RESULT, "신보 승인 결과 입력",
+            ReviewViewReason.FOLLOW_UP, "사후 점검",
+            ReviewViewReason.CUSTOMER_INQUIRY, "고객 문의 대응");
 
     private final LogRepository logRepository;
     private final LimitApplicationRepository limitApplicationRepository;
