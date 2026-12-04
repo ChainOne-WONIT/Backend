@@ -12,6 +12,7 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
 import wonit.chainone.backend.domain.credit.enums.ReviewResult;
+import wonit.chainone.backend.domain.order.entity.Order;
 import wonit.chainone.backend.global.common.BaseEntity;
 
 @Getter
@@ -48,6 +49,10 @@ public class LimitApplication extends BaseEntity {
     @JoinColumn(name = "credit_info_id", nullable = false)
     private CreditInfo creditInfo;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "basis_order_id")
+    private Order basisOrder;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "system_result")
     private ReviewResult systemResult;
@@ -56,6 +61,9 @@ public class LimitApplication extends BaseEntity {
     @Column(name = "review_result")
     private ReviewResult reviewResult;
 
+    @Column(name = "exclude_reason", length = 500)
+    private String excludeReason;
+
     @Builder
     public LimitApplication(
             Company supplierCompany,
@@ -63,8 +71,10 @@ public class LimitApplication extends BaseEntity {
             Company buyerCompany,
             Account account,
             CreditInfo creditInfo,
+            Order basisOrder,
             ReviewResult systemResult,
-            ReviewResult reviewResult
+            ReviewResult reviewResult,
+            String excludeReason
     ) {
         if (supplierCompany == null || buyerCompany == null || account == null || creditInfo == null) {
             throw new IllegalArgumentException("Application references are required");
@@ -77,14 +87,25 @@ public class LimitApplication extends BaseEntity {
                 && (supplierCompany.getId() == null || !supplierCompany.getId().equals(creditInfo.getCompany().getId()))) {
             throw new IllegalArgumentException("Credit info must belong to the supplier");
         }
+        if (basisOrder != null && (!sameCompany(supplierCompany, basisOrder.getSupplier())
+                || !sameCompany(buyerCompany, basisOrder.getBuyer()))) {
+            throw new IllegalArgumentException("Basis order parties must match the application");
+        }
         this.supplierCompany = supplierCompany;
         this.applicationNumber = "LA-" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
         this.status = status;
         this.buyerCompany = buyerCompany;
         this.account = account;
         this.creditInfo = creditInfo;
+        this.basisOrder = basisOrder;
         this.systemResult = systemResult;
         this.reviewResult = reviewResult;
+        this.excludeReason = excludeReason;
+    }
+
+    private static boolean sameCompany(Company first, Company second) {
+        return first == second || (first != null && second != null && first.getId() != null
+                && first.getId().equals(second.getId()));
     }
 }
 

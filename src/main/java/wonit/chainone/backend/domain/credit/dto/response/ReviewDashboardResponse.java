@@ -11,7 +11,7 @@ public record ReviewDashboardResponse(
         LocalDateTime asOf,
         StatusCounts statusCounts,
         WorkQueueCounts workQueueCounts,
-        List<ReviewApplicationSummary> pendingApplications,
+        List<ReviewDashboardApplicationSummary> pendingApplications,
         List<RiskCompany> riskCompanies,
         Capacity capacity,
         List<RecentAction> recentActions

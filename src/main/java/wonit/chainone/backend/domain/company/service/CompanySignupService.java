@@ -11,8 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.dto.request.CompanySignupRequest;
 import wonit.chainone.backend.domain.company.dto.request.TermConsentRequest;
 import wonit.chainone.backend.domain.company.dto.response.CompanySignupResponse;
+import wonit.chainone.backend.domain.company.dto.response.SignupAvailabilityResponse;
+import wonit.chainone.backend.domain.company.dto.response.SignupTermResponse;
+import wonit.chainone.backend.domain.company.dto.response.IndustryOptionResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.enums.Industry;
+import java.util.Arrays;
 import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
@@ -28,6 +33,32 @@ public class CompanySignupService {
     private final TermRepository termRepository;
     private final CompanyTermRepository companyTermRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Transactional(readOnly = true)
+    public SignupAvailabilityResponse loginIdAvailability(String loginId) {
+        return new SignupAvailabilityResponse(!companyRepository.existsByLoginId(loginId));
+    }
+
+    @Transactional(readOnly = true)
+    public SignupAvailabilityResponse businessNumberAvailability(String businessNumber) {
+        return new SignupAvailabilityResponse(
+                !companyRepository.existsByBusinessNumber(businessNumber.replace("-", "")));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SignupTermResponse> activeTerms() {
+        return termRepository.findAllByActiveTrue().stream()
+                .map(term -> new SignupTermResponse(term.getId(), term.getTermType(),
+                        term.getTermTitle(), term.getVersion(), term.getTermUrl(),
+                        term.isRequiredForSignup()))
+                .toList();
+    }
+
+    public List<IndustryOptionResponse> industries() {
+        return Arrays.stream(Industry.values())
+                .map(industry -> new IndustryOptionResponse(industry.name(), industry.getLabel()))
+                .toList();
+    }
 
     @Transactional
     public CompanySignupResponse signup(CompanySignupRequest request) {
@@ -77,6 +108,10 @@ public class CompanySignupService {
                 .contactDepartmentPosition(request.contactDepartmentPosition())
                 .contactPhone(request.contactPhone())
                 .contactEmail(request.contactEmail())
+                .orderProgressEmail(request.notificationPreferences().orderProgressEmail())
+                .orderProgressSms(request.notificationPreferences().orderProgressSms())
+                .supplyChainRiskEmail(request.notificationPreferences().supplyChainRiskEmail())
+                .supplyChainRiskSms(request.notificationPreferences().supplyChainRiskSms())
                 .status(CompanyStatus.PENDING)
                 .locked(false)
                 .build();
