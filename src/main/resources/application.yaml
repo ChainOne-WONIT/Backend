@@ -10,6 +10,10 @@ spring:
     hibernate:
       ddl-auto: update
 auth:
+  employee-network:
+    allowed-cidrs: ${EMPLOYEE_INTERNAL_NETWORK_CIDRS:}
+    trusted-proxy-cidrs: ${EMPLOYEE_TRUSTED_PROXY_CIDRS:}
+    name: ${EMPLOYEE_INTERNAL_NETWORK_NAME:우리은행 내부망}
   jwt:
     secret: ${JWT_SECRET}
     access-token-minutes: 60

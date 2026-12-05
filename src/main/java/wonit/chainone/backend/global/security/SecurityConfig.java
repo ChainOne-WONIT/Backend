@@ -97,6 +97,7 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
+                                "/api/v1/auth/employees/network",
                                 "/api/v1/companies/signup",
                                 "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
