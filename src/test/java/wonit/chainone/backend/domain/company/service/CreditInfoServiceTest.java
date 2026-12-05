@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,27 +16,41 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.exception.CreditInfoErrorCode;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.company.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
 import wonit.chainone.backend.domain.credit.repository.GradeRepository;
+import wonit.chainone.backend.domain.employee.entity.Employee;
+import wonit.chainone.backend.domain.employee.enums.EmployeeRole;
+import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
+import wonit.chainone.backend.domain.log.entity.Log;
+import wonit.chainone.backend.domain.log.enums.LogActionType;
+import wonit.chainone.backend.domain.log.enums.LogOutcome;
+import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
 class CreditInfoServiceTest {
     @Mock CreditInfoRepository creditInfoRepository;
     @Mock GradeRepository gradeRepository;
+    @Mock CompanyRepository companyRepository;
+    @Mock EmployeeRepository employeeRepository;
+    @Mock LogRepository logRepository;
     @InjectMocks CreditInfoService service;
 
     @Test
@@ -149,6 +164,109 @@ class CreditInfoServiceTest {
                 () -> service.getCreditInfos(null, null, "CLOSED"));
 
         assertEquals(CreditInfoErrorCode.INVALID_CREDIT_INFO_FLAG, exception.getErrorCode());
+    }
+
+    @Test
+    void updateAddsNewRowKeepingUnsentValuesAndWritesLog() {
+        Company company = company(4L, "동진산업(주)");
+        Employee employee = employee(7L);
+        CreditInfo previous = creditInfo(41L, company, false, false, false, false,
+                new BigDecimal("3400000000"), new BigDecimal("1000000000"));
+        when(companyRepository.findById(4L)).thenReturn(Optional.of(company));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
+        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(4L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> {
+            CreditInfo saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 42L);
+            return saved;
+        });
+        when(gradeRepository.findLatestByCompanyIds(List.of(4L))).thenReturn(List.of(
+                grade(company, GradeStatus.EXCLUDED, "0.094000", LocalDateTime.of(2026, 11, 20, 9, 0))));
+
+        CreditInfoResponse response = service.updateCreditInfo(4L, 7L, new CreditInfoUpdateRequest(
+                null, null, null, null, null, true, null, "  국세청 체납 확인 (11-20)  "));
+
+        assertEquals(42L, response.creditInfoId());
+        assertTrue(response.hasTaxArrears());
+        assertEquals(3, response.businessYears());
+        assertEquals(new BigDecimal("900000000"), response.revenue());
+        assertEquals(new BigDecimal("340.00"), response.debtRatio());
+        assertEquals(GradeStatus.EXCLUDED, response.gradeStatus());
+
+        ArgumentCaptor<Log> logCaptor = ArgumentCaptor.forClass(Log.class);
+        verify(logRepository).save(logCaptor.capture());
+        Log log = logCaptor.getValue();
+        assertEquals(LogActionType.UPDATE_CREDIT_INFO, log.getActionType());
+        assertEquals(LogOutcome.SUCCESS, log.getOutcome());
+        assertEquals("국세청 체납 확인 (11-20)", log.getReason());
+        assertEquals(42L, log.getTargetId());
+        assertEquals(company, log.getCompany());
+        assertEquals(employee, log.getEmployee());
+    }
+
+    @Test
+    void updateOverwritesFinancialValuesAndClearsBankruptcyAndRehabilitation() {
+        Company company = company(2L, "청운테크(주)");
+        CreditInfo previous = creditInfo(20L, company, true, false, false, true,
+                new BigDecimal("1900000000"), new BigDecimal("1000000000"));
+        when(companyRepository.findById(2L)).thenReturn(Optional.of(company));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
+        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(2L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(gradeRepository.findLatestByCompanyIds(List.of(2L))).thenReturn(List.of());
+
+        CreditInfoResponse response = service.updateCreditInfo(2L, 7L, new CreditInfoUpdateRequest(
+                8, new BigDecimal("2500000000"), new BigDecimal("2100000000"), new BigDecimal("1000000000"),
+                false, null, false, "3분기 재무제표 반영"));
+
+        ArgumentCaptor<CreditInfo> saved = ArgumentCaptor.forClass(CreditInfo.class);
+        verify(creditInfoRepository).save(saved.capture());
+        assertEquals(8, saved.getValue().getBusinessYears());
+        assertEquals(LocalDate.of(2026, 11, 1), saved.getValue().getBaseDate());
+        assertFalse(saved.getValue().getHasDelinquency());
+        assertFalse(saved.getValue().getHasBankruptcy());
+        assertFalse(saved.getValue().getHasRehabilitation());
+        assertEquals(new BigDecimal("210.00"), response.debtRatio());
+        assertFalse(response.hasBankruptcy());
+        assertNull(response.gradeStatus());
+    }
+
+    @Test
+    void updateWithoutPreviousRowUsesOnlyRequestValues() {
+        Company company = company(5L, "신규기업");
+        when(companyRepository.findById(5L)).thenReturn(Optional.of(company));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
+        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(5L)).thenReturn(Optional.empty());
+        when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(gradeRepository.findLatestByCompanyIds(List.of(5L))).thenReturn(List.of());
+
+        CreditInfoResponse response = service.updateCreditInfo(5L, 7L, new CreditInfoUpdateRequest(
+                1, null, null, null, null, null, null, "첫 입력"));
+
+        assertEquals(1, response.businessYears());
+        assertNull(response.revenue());
+        assertNull(response.debtRatio());
+        // 직전 줄도 요청 값도 없으면 미확인(null)이다.
+        assertNull(response.hasDelinquency());
+    }
+
+    @Test
+    void updateUnknownCompanyThrowsNotFound() {
+        when(companyRepository.findById(99L)).thenReturn(Optional.empty());
+
+        GeneralException exception = assertThrows(GeneralException.class,
+                () -> service.updateCreditInfo(99L, 7L, new CreditInfoUpdateRequest(
+                        null, null, null, null, true, null, null, "사유")));
+
+        assertEquals(CreditInfoErrorCode.COMPANY_NOT_FOUND, exception.getErrorCode());
+        verify(creditInfoRepository, never()).save(any());
+        verify(logRepository, never()).save(any());
+    }
+
+    private Employee employee(Long id) {
+        Employee employee = Employee.builder().employeeNumber("review01").name("김하늘").role(EmployeeRole.REVIEWER).build();
+        ReflectionTestUtils.setField(employee, "id", id);
+        return employee;
     }
 
     private Company company(Long id, String name) {

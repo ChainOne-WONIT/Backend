@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,4 +53,7 @@ public interface CreditInfoRepository extends JpaRepository<CreditInfo, Long> {
             @Param("taxArrears") boolean taxArrears,
             @Param("bankruptcy") boolean bankruptcy
     );
+
+    /** 기업의 최신 credit_info 한 줄. 목록과 같은 기준(정보 기준일이 가장 늦고, 같으면 id가 큰 행)입니다. */
+    Optional<CreditInfo> findTopByCompanyIdOrderByBaseDateDescIdDesc(Long companyId);
 }
