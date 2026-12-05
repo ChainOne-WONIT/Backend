@@ -24,6 +24,14 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
             """)
     BigDecimal sumExecutedPrincipal();
 
+    // 거절할 대출을 잠그고 대출 받은 기업까지 읽는다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select l from Loan l join fetch l.order o join fetch o.supplier
+            where l.id = :loanId
+            """)
+    Optional<Loan> findForReview(@Param("loanId") Long loanId);
+
     // 승인할 대출과 그 한도 행을 함께 잠근다 (동시 승인·한도 초과 방지)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
