@@ -12,6 +12,7 @@ public enum CompanySignupErrorCode implements BaseErrorCode {
     BUSINESS_NUMBER_ALREADY_USED(HttpStatus.CONFLICT, "BUSINESS_NUMBER_ALREADY_USED", "이미 등록된 사업자번호입니다."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "PASSWORD_MISMATCH", "비밀번호 확인이 일치하지 않습니다."),
     SIGNUP_CONFLICT(HttpStatus.CONFLICT, "SIGNUP_CONFLICT", "가입 정보를 저장하지 못했습니다. 입력값을 확인해 주세요."),
+    SIGNUP_STATUS_CONFLICT(HttpStatus.CONFLICT, "SIGNUP_STATUS_CONFLICT", "이미 승인하거나 반려한 가입 신청입니다."),
     INVALID_TERM(HttpStatus.BAD_REQUEST, "INVALID_TERM", "활성화되지 않았거나 존재하지 않는 약관입니다."),
     DUPLICATE_TERM(HttpStatus.BAD_REQUEST, "DUPLICATE_TERM", "동일한 약관이 중복 제출되었습니다."),
     REQUIRED_TERM_NOT_AGREED(HttpStatus.BAD_REQUEST, "REQUIRED_TERM_NOT_AGREED", "필수 약관에 동의해야 합니다."),
