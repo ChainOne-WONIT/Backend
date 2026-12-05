@@ -12,6 +12,7 @@ import wonit.chainone.backend.domain.auth.dto.request.LoginRequest;
 import wonit.chainone.backend.domain.auth.dto.response.LoginResponse;
 import wonit.chainone.backend.domain.auth.service.AuthService;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
+import wonit.chainone.backend.global.code.GeneralSuccessCode;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -30,5 +31,12 @@ public class AuthController {
     @PostMapping("/employees/login")
     public ApiResponse<LoginResponse> loginEmployee(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.onSuccess("로그인에 성공했습니다.", authService.loginEmployee(request));
+    }
+
+    // 액세스 토큰만 쓰는 무상태 구조라 서버에 지울 상태가 없다. 토큰 검증만 거치고 토큰 삭제는 프론트가 맡는다.
+    @Operation(summary = "로그아웃 API", description = "행원과 기업이 함께 쓰는 로그아웃 API입니다. 유효한 Access Token이 필요하며, 프론트는 응답과 관계없이 저장한 토큰을 지웁니다.")
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout() {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage());
     }
 }

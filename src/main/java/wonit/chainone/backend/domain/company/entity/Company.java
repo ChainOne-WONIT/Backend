@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.enums.Industry;
 import wonit.chainone.backend.global.common.BaseEntity;
 
 @Getter
@@ -38,8 +39,9 @@ public class Company extends BaseEntity {
     @Column(name = "ceo_name")
     private String ceoName;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "industry")
-    private String industry;
+    private Industry industry;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
@@ -78,6 +80,18 @@ public class Company extends BaseEntity {
     @Column(name = "contact_email")
     private String contactEmail;
 
+    @Column(name = "order_progress_email")
+    private Boolean orderProgressEmail;
+
+    @Column(name = "order_progress_sms")
+    private Boolean orderProgressSms;
+
+    @Column(name = "supply_chain_risk_email")
+    private Boolean supplyChainRiskEmail;
+
+    @Column(name = "supply_chain_risk_sms")
+    private Boolean supplyChainRiskSms;
+
     @Column(name = "company_url")
     private String companyUrl;
 
@@ -100,7 +114,7 @@ public class Company extends BaseEntity {
             String password,
             String companyName,
             String ceoName,
-            String industry,
+            Industry industry,
             CompanyStatus status,
             Integer loginFailCount,
             Boolean locked,
@@ -113,6 +127,10 @@ public class Company extends BaseEntity {
             String contactDepartmentPosition,
             String contactPhone,
             String contactEmail,
+            Boolean orderProgressEmail,
+            Boolean orderProgressSms,
+            Boolean supplyChainRiskEmail,
+            Boolean supplyChainRiskSms,
             String companyUrl,
             String stockCode,
             String phone,
@@ -137,11 +155,18 @@ public class Company extends BaseEntity {
         this.contactDepartmentPosition = contactDepartmentPosition;
         this.contactPhone = contactPhone;
         this.contactEmail = contactEmail;
+        this.orderProgressEmail = orderProgressEmail;
+        this.orderProgressSms = orderProgressSms;
+        this.supplyChainRiskEmail = supplyChainRiskEmail;
+        this.supplyChainRiskSms = supplyChainRiskSms;
         this.companyUrl = companyUrl;
         this.stockCode = stockCode;
         this.phone = phone;
         this.reportCode = reportCode;
         this.alertCode = alertCode;
     }
-}
 
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+}
