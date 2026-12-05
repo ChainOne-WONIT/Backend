@@ -26,6 +26,16 @@ public interface LogRepository extends JpaRepository<Log, Long> {
     List<Log> findRecentByEmployee(@Param("employeeId") Long employeeId, Pageable pageable);
 
     @Query("""
+            select l from Log l left join fetch l.company
+            where l.employee.id = :employeeId
+              and (:since is null or l.createdAt >= :since)
+            order by l.createdAt desc, l.id desc
+            """)
+    List<Log> findMyLogs(@Param("employeeId") Long employeeId,
+                         @Param("since") LocalDateTime since,
+                         Pageable pageable);
+
+    @Query("""
             select count(l) from Log l
             where l.employee.id = :employeeId
               and l.createdAt >= :fromAt and l.createdAt < :untilAt
