@@ -55,6 +55,19 @@ class CompanyPasswordControllerTest {
     }
 
     @Test
+    void newPasswordBreakingSignupRuleIsBadRequest() throws Exception {
+        // 너무 짧음, 너무 김, 숫자 없음, 특수문자 없음, 영문 없음, 허용되지 않는 문자(공백)
+        for (String weak : new String[]{"Ab1!", "Abcdefg1!Abcdefg1!Abc", "Password!!", "Password12", "12345678!!", "Pass word1!"}) {
+            mockMvc.perform(patch(URL).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"oldPassword1!\",\"newPassword\":\"" + weak + "\"}")
+                            .with(jwt().jwt(t -> t.subject("COMPANY:1").claim("accountType", "COMPANY"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON4000"));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void wrongCurrentPasswordIsBadRequest() throws Exception {
         doThrow(new GeneralException(GeneralErrorCode.INVALID_PARAMETER, "현재 비밀번호가 일치하지 않습니다."))
                 .when(service).changePassword(1L, "oldPassword1!", "newPassword1!");
