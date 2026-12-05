@@ -9,8 +9,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanReviewStatus;
+import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 
 public interface LoanRepository extends JpaRepository<Loan, Long> {
+    boolean existsByOrderIdAndStatusNot(Long orderId, LoanStatus status);
+
     long countByReviewStatus(LoanReviewStatus reviewStatus);
 
     @Query("""
@@ -28,4 +31,14 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
             where l.id = :loanId
             """)
     Optional<Loan> findForReview(@Param("loanId") Long loanId);
+
+    // 승인할 대출과 그 한도 행을 함께 잠근다 (동시 승인·한도 초과 방지)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select l from Loan l
+            join fetch l.order o join fetch o.supplier
+            join fetch l.creditLimit
+            where l.id = :loanId
+            """)
+    Optional<Loan> findForApproval(@Param("loanId") Long loanId);
 }

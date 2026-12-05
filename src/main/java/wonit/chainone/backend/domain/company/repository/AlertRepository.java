@@ -2,6 +2,7 @@ package wonit.chainone.backend.domain.company.repository;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -38,4 +39,11 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Query("select a from Alert a join fetch a.company where a.id = :alertId")
     Optional<Alert> findWithCompanyById(@Param("alertId") Long alertId);
+
+    @Query("""
+            select a from Alert a join fetch a.company c
+            where c.id in :companyIds and (a.endAt is null or a.endAt > :now)
+            """)
+    List<Alert> findActiveByCompanyIds(@Param("companyIds") Collection<Long> companyIds,
+                                       @Param("now") LocalDateTime now);
 }

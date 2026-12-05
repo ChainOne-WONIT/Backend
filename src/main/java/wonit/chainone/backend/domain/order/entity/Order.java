@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.global.common.BaseEntity;
+import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
+import wonit.chainone.backend.global.exception.GeneralException;
 
 @Getter
 @Entity
@@ -64,6 +66,61 @@ public class Order extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_order_id")
     private Order parentOrder;
+
+    public void assignGeneratedOrderNumber() {
+        orderNumber = "PO-" + java.util.Objects.requireNonNull(id);
+    }
+
+    public void accept(LocalDateTime acceptedAt) {
+        requirePending();
+        this.acceptedAt = java.util.Objects.requireNonNull(acceptedAt);
+        this.orderStatus = "ACCEPTED";
+    }
+
+    public void cancel() {
+        requirePending();
+        orderStatus = "CANCELED";
+    }
+
+    public void reject() {
+        requirePending();
+        orderStatus = "REJECTED";
+    }
+
+    private void requirePending() {
+        if (!"PENDING".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+    }
+
+    public void markDelivered() {
+        if (!"ACCEPTED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "DELIVERED";
+    }
+
+    public void confirmReceipt() {
+        if (!"DELIVERED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "RECEIVED";
+    }
+
+    public void markPaid() {
+        if (!"RECEIVED".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        orderStatus = "PAID";
+    }
+
+    public void completePayment(LocalDateTime completedAt) {
+        if (!"PAID".equals(orderStatus)) {
+            throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
+        }
+        fullyPaidAt = java.util.Objects.requireNonNull(completedAt);
+        orderStatus = "COMPLETED";
+    }
 
     @Builder
     public Order(
