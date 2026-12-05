@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.dto.response.CompanyMeResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.enums.Industry;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
 import wonit.chainone.backend.domain.term.entity.Term;
@@ -31,7 +32,7 @@ class CompanyMeServiceTest {
 
     private Company company() {
         Company company = Company.builder().businessNumber("1018110001").loginId("hansung")
-                .companyName("한성모터스(주)").ceoName("이한성").industry("자동차 부품 조립")
+                .companyName("한성모터스(주)").ceoName("이한성").industry(Industry.AUTO_PARTS)
                 .address("경기도 화성시 우정읍 화성로 1200").contactEmail("buy@hansung.example").build();
         ReflectionTestUtils.setField(company, "id", 1L);
         return company;
@@ -58,6 +59,7 @@ class CompanyMeServiceTest {
         assertEquals(1L, response.companyId());
         assertEquals("한성모터스(주)", response.companyName());
         assertEquals("1018110001", response.businessNo());
+        assertEquals("자동차 부품 제조", response.industry());
         assertEquals("hansung", response.loginId());
         assertEquals(List.of(
                 new CompanyMeResponse.TermItem(1L, "서비스 이용약관", true, true, at),

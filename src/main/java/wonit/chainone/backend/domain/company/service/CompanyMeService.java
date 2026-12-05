@@ -28,8 +28,13 @@ public class CompanyMeService {
                 .toList();
         // 최근 접속일과 비밀번호 변경일은 저장하는 칼럼이 없어 null로 내려준다. (명세서 "확인 필요")
         return new CompanyMeResponse(company.getId(), company.getCompanyName(), company.getBusinessNumber(),
-                company.getCeoName(), company.getIndustry(), company.getAddress(), company.getContactEmail(),
+                company.getCeoName(), industryLabel(company), company.getAddress(), company.getContactEmail(),
                 terms, company.getLoginId(), null, null);
+    }
+
+    // 업종은 화면에 보이는 한글 이름으로 내려준다.
+    private static String industryLabel(Company company) {
+        return company.getIndustry() == null ? null : company.getIndustry().getLabel();
     }
 
     private static CompanyMeResponse.TermItem toTermItem(CompanyTerm companyTerm) {
