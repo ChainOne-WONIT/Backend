@@ -6,4 +6,8 @@ import wonit.chainone.backend.domain.term.entity.Term;
 
 public interface TermRepository extends JpaRepository<Term, Long> {
     List<Term> findAllByActiveTrue();
+
+    List<Term> findAllByActiveTrueOrderById();
+
+    List<Term> findAllByActiveTrueAndTermTypeOrderById(String termType);
 }
