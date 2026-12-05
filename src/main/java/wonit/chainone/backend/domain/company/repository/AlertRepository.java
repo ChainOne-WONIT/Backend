@@ -1,6 +1,8 @@
 package wonit.chainone.backend.domain.company.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,4 +23,18 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
             where a.endAt is null or a.endAt > :now
             """)
     long countActiveCompanies(@Param("now") LocalDateTime now);
+
+    @Query("""
+            select count(distinct a.company.id) from Alert a
+            where (a.endAt is null or a.endAt > :now) and a.totalScore >= :minScore
+            """)
+    long countActiveCompaniesWithScoreAtLeast(@Param("now") LocalDateTime now,
+                                              @Param("minScore") BigDecimal minScore);
+
+    @Query("""
+            select a from Alert a join fetch a.company c
+            where c.id in :companyIds and (a.endAt is null or a.endAt > :now)
+            """)
+    List<Alert> findActiveByCompanyIds(@Param("companyIds") Collection<Long> companyIds,
+                                       @Param("now") LocalDateTime now);
 }

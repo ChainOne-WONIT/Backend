@@ -224,6 +224,30 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
+    void limitsOperationsLogResultsAndFiltersToTheThreeErdActions() throws Exception {
+        jdbcClient.sql("""
+                insert into log (log_id, created_at, action_type, outcome, target_id, company_id, employee_id)
+                values
+                  (57, '2026-11-29 10:00:00', 'REJECT', 'SUCCESS', 12, 12, 1),
+                  (58, '2026-11-30 10:00:00', 'NOTICE', 'SUCCESS', 12, 12, 1),
+                  (59, '2026-11-30 10:00:00', 'READ_MESSAGE', 'SUCCESS', 12, 12, 1),
+                  (60, '2026-11-30 10:00:00', 'UPDATE_CREDIT_INFO', 'SUCCESS', 12, 12, 1)
+                """).update();
+
+        mvc.perform(get(LOGS).param("size", "3").header("Authorization", admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.length()").value(3))
+                .andExpect(jsonPath("$.result[0].actionType").value("REJECT"))
+                .andExpect(jsonPath("$.result[0].content").value("반려"))
+                .andExpect(jsonPath("$.result[1].actionType").value("VIEW_EVALUATION"))
+                .andExpect(jsonPath("$.result[2].actionType").value("APPROVE"));
+        for (String action : List.of("NOTICE", "READ_MESSAGE", "UPDATE_CREDIT_INFO")) {
+            mvc.perform(get(LOGS).param("actionType", action).header("Authorization", admin()))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void classifiesAuthenticationAndChecksEmployeeRoleForAllReads() throws Exception {
         for (String path : List.of(SIGNUPS, ACCOUNTS, LOGS)) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized())

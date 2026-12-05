@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 
 public interface GradeRepository extends JpaRepository<Grade, Long> {
+    List<Grade> findByCompanyIdInOrderByCalculatedAtDescIdDesc(Collection<Long> companyIds);
+
     @Query("""
             select g from Grade g join fetch g.company
             where g.company.id in :companyIds
