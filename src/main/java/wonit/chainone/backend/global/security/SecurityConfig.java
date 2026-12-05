@@ -100,6 +100,8 @@ public class SecurityConfig {
                                 "/api/v1/companies/signup",
                                 "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/loans", "/api/v1/loans/{loanId}")
+                        .hasAnyRole("REVIEWER", "ADMIN")
                         .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration,
                                 receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived,
                                 orderCancellation, orderRejection).hasRole("COMPANY")
