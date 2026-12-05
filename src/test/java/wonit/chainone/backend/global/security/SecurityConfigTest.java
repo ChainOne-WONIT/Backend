@@ -36,6 +36,13 @@ class SecurityConfigTest {
     }
 
     @Test
+    void employeeNetworkIsAccessibleBeforeLogin() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/employees/network"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("ok"));
+    }
+
+    @Test
     void invalidBearerTokenUsesCommonJsonResponse() throws Exception {
         mockMvc.perform(get("/api/v1/test/protected")
                         .header("Authorization", "Bearer not-a-jwt"))
@@ -75,6 +82,11 @@ class SecurityConfigTest {
 
         @GetMapping("/api/v1/employees/review/dashboard")
         String employeeReviewDashboard() {
+            return "ok";
+        }
+
+        @GetMapping("/api/v1/auth/employees/network")
+        String employeeNetwork() {
             return "ok";
         }
     }
