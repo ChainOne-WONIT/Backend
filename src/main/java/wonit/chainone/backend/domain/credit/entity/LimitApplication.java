@@ -107,5 +107,12 @@ public class LimitApplication extends BaseEntity {
         return first == second || (first != null && second != null && first.getId() != null
                 && first.getId().equals(second.getId()));
     }
+
+    public void applyGuaranteeResult(boolean approved) {
+        if (status != LimitApplicationStatus.PENDING_GUARANTEE) {
+            throw new IllegalStateException("Guarantee result can only be applied while pending guarantee");
+        }
+        this.status = approved ? LimitApplicationStatus.APPROVED : LimitApplicationStatus.GUARANTEE_REJECTED;
+    }
 }
 

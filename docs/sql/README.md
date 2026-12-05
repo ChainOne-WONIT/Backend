@@ -41,6 +41,21 @@ one-time SQL changes **before** starting the application version that contains
    `application_number` is `NOT NULL` with a unique index, and `status` includes
    `REVIEWING`.
 
+## log action types for bank-common messages and notices (#27)
+
+Before starting the version that contains `LogActionType.NOTICE` and
+`LogActionType.READ_MESSAGE`, check the column and run
+`20261202_add_log_message_action_types.sql` **once** if those values are missing:
+
+```sql
+SHOW COLUMNS FROM log LIKE 'action_type';
+```
+
+The same file shows how to insert a notice row until a notice registration
+API exists.
+
+## Partially applied limit application number
+
 If `application_number` already exists but has missing values (for example,
 after a partial Hibernate update), do not rerun the `ADD COLUMN` statement.
 Backfill the existing column first, then apply the final `ALTER TABLE` from
