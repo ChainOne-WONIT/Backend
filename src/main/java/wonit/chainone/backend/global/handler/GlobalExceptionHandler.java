@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
 import wonit.chainone.backend.global.code.BaseErrorCode;
 import wonit.chainone.backend.global.code.GeneralErrorCode;
@@ -135,6 +136,14 @@ public class GlobalExceptionHandler {
                         errorCode,
                         "입력값이 잘못되었습니다. JSON 형식을 확인해주세요."
                 ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        BaseErrorCode errorCode = GeneralErrorCode.INVALID_PARAMETER;
+        log.warn("Invalid request parameter: {}", e.getName());
+        return ResponseEntity.status(errorCode.getHttpStatus())
+                .body(ApiResponse.onFailure(errorCode, e.getName() + " 값이 올바르지 않습니다."));
     }
 
     /**
