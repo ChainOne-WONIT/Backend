@@ -14,7 +14,7 @@ import wonit.chainone.backend.global.common.BaseEntity;
 public class Term extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "term_id")
     private Long id;
 
     @Column(name = "term_type", nullable = false)
