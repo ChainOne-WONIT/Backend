@@ -56,14 +56,12 @@ public class CompanyEventService {
         }
         Company company = companyRepository.findById(request.companyId())
                 .orElseThrow(() -> new GeneralException(LoanMonitoringErrorCode.COMPANY_NOT_FOUND));
-        String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().trim();
 
         CompanyEvent event = eventRepository.saveAndFlush(CompanyEvent.builder()
                 .company(company)
                 .employee(employee)
                 .eventType(request.eventType())
                 .occurredOn(request.occurredOn())
-                .detail(detail)
                 .build());
         applyToAlert(company, event);
         logRepository.save(Log.builder()
@@ -96,8 +94,7 @@ public class CompanyEventService {
         BigDecimal score = type.isImmediateAlert()
                 ? current.max(ALERT_STAGE_SCORE)
                 : current.add(EVENT_WEIGHT).min(MAX_SCORE);
-        String reason = "이벤트: " + type.getLabel() + " (" + event.getOccurredOn() + ")"
-                + (event.getDetail() == null ? "" : " " + event.getDetail());
+        String reason = "이벤트: " + type.getLabel() + " (" + event.getOccurredOn() + ")";
         alert.applySignal(score, reason);
     }
 }
