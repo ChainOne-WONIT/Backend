@@ -13,7 +13,7 @@ public interface CreditInfoRepository extends JpaRepository<CreditInfo, Long> {
 
     /**
      * 기업마다 최신 credit_info 한 줄을 검색 조건에 맞춰 조회합니다.
-     * 최신은 가장 마지막에 저장된 행(id가 가장 큰 행)입니다.
+     * 최신은 기업마다 id가 가장 큰(가장 나중에 추가된) 행입니다.
      * 조건 값이 null이거나 false이면 그 조건으로 거르지 않습니다.
      * 등급 조건은 기업의 최신 등급(산출일시가 가장 늦은 등급)으로 비교합니다.
      */
@@ -52,7 +52,7 @@ public interface CreditInfoRepository extends JpaRepository<CreditInfo, Long> {
             @Param("bankruptcy") boolean bankruptcy
     );
 
-    /** 기업의 최신 credit_info 한 줄. 목록과 같은 기준(가장 마지막에 저장된 행)입니다. */
+    /** 기업의 최신 credit_info 한 줄. 목록과 같은 기준(id가 가장 큰 행)입니다. */
     Optional<CreditInfo> findTopByCompanyIdOrderByIdDesc(Long companyId);
 
     /** 여러 기업의 credit_info 전체를 오래된 순으로 조회합니다. (수정 이력의 직전 줄 비교용) */
