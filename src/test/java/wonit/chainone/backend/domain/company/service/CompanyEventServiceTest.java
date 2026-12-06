@@ -66,15 +66,13 @@ class CompanyEventServiceTest {
     @Test
     void eventsSearchesTrimmedCompanyName() {
         when(employeeResolver.require(jwt)).thenReturn(reviewer);
-        CompanyEvent event = event(CompanyEventType.CREDIT_RATING_DOWNGRADED, "BB → BB-");
+        CompanyEvent event = event(CompanyEventType.CREDIT_RATING_DOWNGRADED);
         when(events.search("청운")).thenReturn(List.of(event));
 
         List<CompanyEventResponse> result = service.events("  청운 ", jwt);
 
         assertEquals(1, result.size());
-        assertEquals("BB → BB-", result.getFirst().detail());
         assertEquals("이도윤", result.getFirst().employeeName());
-        assertEquals(false, result.getFirst().cancelled());
     }
 
     @Test
@@ -85,11 +83,10 @@ class CompanyEventServiceTest {
                 .thenReturn(List.of(alert));
 
         CompanyEventResponse result = service.register(new CompanyEventRequest(1L, CompanyEventType.TAX_ARREARS,
-                LocalDate.of(2026, 11, 30), " "), jwt);
+                LocalDate.of(2026, 11, 30)), jwt);
 
         assertEquals(4L, result.companyEventId());
         assertEquals(CompanyEventType.TAX_ARREARS, result.eventType());
-        assertEquals(null, result.detail());
         assertEquals(0, new BigDecimal("75").compareTo(alert.getTotalScore()));
         assertEquals("대금 지연\n이벤트: 체납 (2026-11-30)", alert.getReasons());
         ArgumentCaptor<Log> log = ArgumentCaptor.forClass(Log.class);
@@ -107,10 +104,10 @@ class CompanyEventServiceTest {
                 .thenReturn(List.of(alert));
 
         service.register(new CompanyEventRequest(1L, CompanyEventType.CREDIT_RATING_DOWNGRADED,
-                LocalDate.of(2026, 11, 30), "BB → BB-"), jwt);
+                LocalDate.of(2026, 11, 30)), jwt);
 
         assertEquals(0, new BigDecimal("100").compareTo(alert.getTotalScore()));
-        assertEquals("이벤트: 신용등급 하락 (2026-11-30) BB → BB-", alert.getReasons());
+        assertEquals("이벤트: 신용등급 하락 (2026-11-30)", alert.getReasons());
     }
 
     @Test
@@ -121,7 +118,7 @@ class CompanyEventServiceTest {
         when(alerts.save(any(Alert.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.register(new CompanyEventRequest(1L, CompanyEventType.DISHONORED,
-                LocalDate.of(2026, 11, 30), null), jwt);
+                LocalDate.of(2026, 11, 30)), jwt);
 
         ArgumentCaptor<Alert> created = ArgumentCaptor.forClass(Alert.class);
         verify(alerts).save(created.capture());
@@ -137,7 +134,7 @@ class CompanyEventServiceTest {
                 .thenReturn(List.of(alert));
 
         service.register(new CompanyEventRequest(1L, CompanyEventType.REHABILITATION,
-                LocalDate.of(2026, 11, 30), null), jwt);
+                LocalDate.of(2026, 11, 30)), jwt);
 
         assertEquals(0, new BigDecimal("80").compareTo(alert.getTotalScore()));
     }
@@ -146,7 +143,7 @@ class CompanyEventServiceTest {
     void mergedEventDoesNotTouchAlert() {
         stubRegister();
 
-        service.register(new CompanyEventRequest(1L, CompanyEventType.MERGED, LocalDate.of(2026, 11, 30), null), jwt);
+        service.register(new CompanyEventRequest(1L, CompanyEventType.MERGED, LocalDate.of(2026, 11, 30)), jwt);
 
         verifyNoInteractions(alerts);
     }
@@ -155,12 +152,12 @@ class CompanyEventServiceTest {
     void registerRejectsFutureDateAndMissingCompany() {
         when(employeeResolver.require(jwt)).thenReturn(reviewer);
         GeneralException future = assertThrows(GeneralException.class, () -> service.register(
-                new CompanyEventRequest(1L, CompanyEventType.TAX_ARREARS, LocalDate.now().plusDays(1), null), jwt));
+                new CompanyEventRequest(1L, CompanyEventType.TAX_ARREARS, LocalDate.now().plusDays(1)), jwt));
         assertEquals(LoanMonitoringErrorCode.OCCURRED_ON_IN_FUTURE, future.getErrorCode());
 
         when(companies.findById(99L)).thenReturn(Optional.empty());
         GeneralException missing = assertThrows(GeneralException.class, () -> service.register(
-                new CompanyEventRequest(99L, CompanyEventType.TAX_ARREARS, LocalDate.now(), null), jwt));
+                new CompanyEventRequest(99L, CompanyEventType.TAX_ARREARS, LocalDate.now()), jwt));
         assertEquals(LoanMonitoringErrorCode.COMPANY_NOT_FOUND, missing.getErrorCode());
         verify(events, never()).saveAndFlush(any());
     }
@@ -175,9 +172,9 @@ class CompanyEventServiceTest {
         });
     }
 
-    private CompanyEvent event(CompanyEventType type, String detail) {
+    private CompanyEvent event(CompanyEventType type) {
         CompanyEvent event = CompanyEvent.builder().company(company).employee(reviewer).eventType(type)
-                .occurredOn(LocalDate.of(2026, 11, 8)).detail(detail).build();
+                .occurredOn(LocalDate.of(2026, 11, 8)).build();
         ReflectionTestUtils.setField(event, "id", 2L);
         return event;
     }

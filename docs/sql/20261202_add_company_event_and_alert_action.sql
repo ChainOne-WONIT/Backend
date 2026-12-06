@@ -7,12 +7,7 @@ ALTER TABLE company_event
         ENUM ('CLOSED', 'DISHONORED', 'SUSPENDED', 'MERGED', 'CREDIT_RATING_DOWNGRADED',
               'TAX_ARREARS', 'REHABILITATION') NOT NULL;
 
--- 2. 등급 변화 메모(detail)와 취소 여부(cancelled) 칼럼 추가
-ALTER TABLE company_event
-    ADD COLUMN detail VARCHAR(255) NULL,
-    ADD COLUMN cancelled BIT(1) NOT NULL DEFAULT b'0';
-
--- 3. log.action_type에 이벤트 등록(REGISTER_EVENT), 경보 조치(ALERT_ACTION) 추가
+-- 2. log.action_type에 이벤트 등록(REGISTER_EVENT), 경보 조치(ALERT_ACTION) 추가
 --    다른 브랜치에서 추가하는 값(UPDATE_CREDIT_INFO, NOTICE, READ_MESSAGE)도 함께 넣어 순서와 관계없이 실행할 수 있게 한다.
 ALTER TABLE log
     MODIFY COLUMN action_type
