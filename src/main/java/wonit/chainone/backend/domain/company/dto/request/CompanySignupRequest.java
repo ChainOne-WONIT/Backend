@@ -28,6 +28,7 @@ public record CompanySignupRequest(
         @NotBlank @Pattern(regexp = "010-?\\d{4}-?\\d{4}") String contactPhone,
         @NotBlank @Email String contactEmail,
         @NotNull @Valid SignupNotificationPreferences notificationPreferences,
-        @NotEmpty List<@Valid TermConsentRequest> consents
+        @NotEmpty List<@Valid TermConsentRequest> consents,
+        @NotNull @Valid SignupPayoutAccount payoutAccount
 ) {
 }

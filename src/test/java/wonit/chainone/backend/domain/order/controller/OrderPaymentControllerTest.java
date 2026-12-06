@@ -52,6 +52,7 @@ class OrderPaymentControllerTest {
     @MockitoBean OrderRepository orders;
     @MockitoBean OrderPaymentRepository payments;
     @MockitoBean LoanRepository loans;
+    @MockitoBean wonit.chainone.backend.domain.loan.repository.LoanRepaymentRepository repayments;
     @MockitoBean OrderQueryService queries;
     @MockitoBean OrderRegistrationService registration;
     @MockitoBean OrderAcceptanceService acceptance;
@@ -112,17 +113,26 @@ class OrderPaymentControllerTest {
     }
 
     @Test
-    void activeLoanRequiresRepaymentIntegrationBeforeCompletion() throws Exception {
+    void runningLoanIsRepaidFromThePaymentOnConfirmation() throws Exception {
         OrderPayment payment = paidOrder();
-        when(loans.existsByOrderIdAndStatusNot(10L, LoanStatus.REPAID)).thenReturn(true);
+        var limit = mock(wonit.chainone.backend.domain.credit.entity.CreditLimit.class);
+        when(limit.getUsedAmount()).thenReturn(new BigDecimal("1000"));
+        var loan = mock(wonit.chainone.backend.domain.loan.entity.Loan.class);
+        when(loan.getId()).thenReturn(7L);
+        when(loan.getLoanAmount()).thenReturn(new BigDecimal("800"));
+        when(loan.getCreditLimit()).thenReturn(limit);
+        when(loan.getOrder()).thenReturn(order);
+        when(loan.getStatus()).thenReturn(LoanStatus.REPAID);
+        when(loans.findByOrderIdAndStatusIn(any(), any())).thenReturn(java.util.List.of(loan));
         mockMvc.perform(post(PATH + "/confirm").header("Authorization", token("COMPANY", 2, 300)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LOAN_REPAYMENT_NOT_READY"));
-        assertThat(order.getOrderStatus()).isEqualTo("PAID");
-        assertThat(payment.getReceiptStatus()).isEqualTo(ReceiptStatus.PENDING);
-        assertThat(payment.getReceivedAt()).isNull();
-        assertThat(order.getFullyPaidAt()).isNull();
-        mockMvc.perform(post(PATH + "/not-received").header("Authorization", token("COMPANY", 2, 300)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.orderStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.result.loan.loanId").value(7))
+                .andExpect(jsonPath("$.result.loan.status").value("REPAID"));
+        verify(loan).repay();
+        verify(limit).release(new BigDecimal("800"));
+        verify(repayments).save(any());
+        assertThat(payment.getReceiptStatus()).isEqualTo(ReceiptStatus.RECEIVED);
     }
 
     @ParameterizedTest

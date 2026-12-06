@@ -19,6 +19,8 @@ import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.enums.Industry;
 import java.util.Arrays;
 import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
+import wonit.chainone.backend.domain.account.entity.Account;
+import wonit.chainone.backend.domain.account.repository.AccountRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.term.entity.CompanyTerm;
 import wonit.chainone.backend.domain.term.entity.Term;
@@ -32,6 +34,7 @@ public class CompanySignupService {
     private final CompanyRepository companyRepository;
     private final TermRepository termRepository;
     private final CompanyTermRepository companyTermRepository;
+    private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
@@ -71,6 +74,12 @@ public class CompanySignupService {
         }
         if (companyRepository.existsByBusinessNumber(businessNumber)) {
             throw new GeneralException(CompanySignupErrorCode.BUSINESS_NUMBER_ALREADY_USED);
+        }
+
+        String bankCode = request.payoutAccount().bankCode();
+        String accountCode = request.payoutAccount().accountCode().trim();
+        if (accountRepository.existsByBankCodeAndAccountCode(bankCode, accountCode)) {
+            throw new GeneralException(CompanySignupErrorCode.PAYOUT_ACCOUNT_ALREADY_USED);
         }
 
         List<Term> activeTerms = termRepository.findAllByActiveTrue();
@@ -128,6 +137,8 @@ public class CompanySignupService {
                         .build())
                 .toList();
         companyTermRepository.saveAll(companyTerms);
+        // 대금 수령 계좌: 생산자금 한도 신청은 이 기업의 가장 최근 계좌를 쓴다.
+        accountRepository.save(Account.builder().bankCode(bankCode).accountCode(accountCode).company(company).build());
         return new CompanySignupResponse(company.getId(), company.getLoginId(), company.getCompanyName(),
                 company.getBusinessNumber(), company.getCreatedAt(), company.getStatus());
     }

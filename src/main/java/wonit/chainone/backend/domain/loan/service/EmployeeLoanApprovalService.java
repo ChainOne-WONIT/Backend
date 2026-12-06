@@ -2,6 +2,7 @@ package wonit.chainone.backend.domain.loan.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
 import wonit.chainone.backend.domain.loan.dto.response.LoanApprovalResponse;
 import wonit.chainone.backend.domain.loan.entity.Loan;
+import wonit.chainone.backend.domain.loan.repository.EmployeeLoanQueryRepository;
 import wonit.chainone.backend.domain.loan.exception.LoanApprovalErrorCode;
 import wonit.chainone.backend.domain.loan.repository.LoanRepository;
 import wonit.chainone.backend.domain.log.entity.Log;
@@ -29,6 +31,7 @@ public class EmployeeLoanApprovalService {
     private final LoanRepository loanRepository;
     private final LogRepository logRepository;
     private final EmployeeRepository employeeRepository;
+    private final EmployeeLoanQueryRepository loanQueryRepository;
 
     @Transactional
     public LoanApprovalResponse approve(Long loanId, Jwt jwt) {
@@ -44,7 +47,12 @@ public class EmployeeLoanApprovalService {
         if (today.isBefore(creditLimit.getStartDate()) || today.isAfter(creditLimit.getEndDate())) {
             throw new GeneralException(LoanApprovalErrorCode.CREDIT_LIMIT_EXPIRED);
         }
-        BigDecimal remaining = creditLimit.getApprovedAmount().subtract(creditLimit.getUsedAmount());
+        // 한도는 기업 하나에 하나: 잔액 = 승인 한도 − 그 기업의 실행 중(실행·연체) 대출 합계
+        Long supplierId = loan.getOrder().getSupplier().getId();
+        BigDecimal outstanding = loanQueryRepository.sumOutstandingByCompanies(List.of(supplierId)).stream()
+                .findFirst().map(row -> (BigDecimal) row[1]).orElse(BigDecimal.ZERO);
+        BigDecimal remaining = creditLimit.getApprovedAmount()
+                .subtract(outstanding.max(creditLimit.getUsedAmount()));
         if (loan.getLoanAmount().compareTo(remaining) > 0) {
             throw new GeneralException(LoanApprovalErrorCode.CREDIT_LIMIT_INSUFFICIENT);
         }

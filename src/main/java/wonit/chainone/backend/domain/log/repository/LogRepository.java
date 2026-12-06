@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.log.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -59,6 +60,22 @@ public interface LogRepository extends JpaRepository<Log, Long> {
     List<Log> findMyLogs(@Param("employeeId") Long employeeId,
                          @Param("since") LocalDateTime since,
                          Pageable pageable);
+
+    // 대상(대출·경보 등)별 처리 기록. 최근 것부터
+    @Query("""
+            select l from Log l left join fetch l.employee
+            where l.actionType = :actionType and l.targetId in :targetIds
+            order by l.createdAt desc, l.id desc
+            """)
+    List<Log> findByActionTypeAndTargetIds(@Param("actionType") LogActionType actionType,
+                                           @Param("targetIds") Collection<Long> targetIds);
+
+    @Query("""
+            select count(l) from Log l
+            where l.actionType = :actionType and l.createdAt >= :since
+            """)
+    long countByActionTypeSince(@Param("actionType") LogActionType actionType,
+                                @Param("since") LocalDateTime since);
 
     @Query("""
             select count(l) from Log l

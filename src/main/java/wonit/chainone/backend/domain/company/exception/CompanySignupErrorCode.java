@@ -10,6 +10,7 @@ import wonit.chainone.backend.global.code.BaseErrorCode;
 public enum CompanySignupErrorCode implements BaseErrorCode {
     LOGIN_ID_ALREADY_USED(HttpStatus.CONFLICT, "LOGIN_ID_ALREADY_USED", "이미 사용 중인 아이디입니다."),
     BUSINESS_NUMBER_ALREADY_USED(HttpStatus.CONFLICT, "BUSINESS_NUMBER_ALREADY_USED", "이미 등록된 사업자번호입니다."),
+    PAYOUT_ACCOUNT_ALREADY_USED(HttpStatus.CONFLICT, "PAYOUT_ACCOUNT_ALREADY_USED", "이미 다른 기업이 등록한 계좌입니다."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "PASSWORD_MISMATCH", "비밀번호 확인이 일치하지 않습니다."),
     SIGNUP_CONFLICT(HttpStatus.CONFLICT, "SIGNUP_CONFLICT", "가입 정보를 저장하지 못했습니다. 입력값을 확인해 주세요."),
     SIGNUP_STATUS_CONFLICT(HttpStatus.CONFLICT, "SIGNUP_STATUS_CONFLICT", "이미 승인하거나 반려한 가입 신청입니다."),
