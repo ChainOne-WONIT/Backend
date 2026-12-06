@@ -14,14 +14,14 @@ import wonit.chainone.backend.domain.loan.enums.LoanStatus;
  */
 public interface LoanQueryRepository extends Repository<Loan, Long> {
     @Query("""
-            select l from Loan l join fetch l.order o join fetch o.supplier
+            select l from Loan l
             where l.reviewStatus = wonit.chainone.backend.domain.loan.enums.LoanReviewStatus.PENDING
             order by l.createdAt desc, l.id desc
             """)
     List<Loan> findPendingApproval(Pageable pageable);
 
     @Query("""
-            select l from Loan l join fetch l.order o join fetch o.supplier
+            select l from Loan l
             where l.status = :status
             order by l.createdAt desc, l.id desc
             """)
@@ -33,7 +33,7 @@ public interface LoanQueryRepository extends Repository<Loan, Long> {
             """)
     boolean existsByIdAndStatus(@Param("id") Long id, @Param("status") LoanStatus status);
 
-    @Query("select l from Loan l where l.order.id in :orderIds")
+    @Query("select l from Loan l where l.orderId in :orderIds")
     List<Loan> findByOrderIds(@Param("orderIds") Collection<Long> orderIds);
 
     @Query("""

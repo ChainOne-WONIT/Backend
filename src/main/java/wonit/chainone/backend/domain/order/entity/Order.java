@@ -15,22 +15,19 @@ import wonit.chainone.backend.global.exception.GeneralException;
 
 @Getter
 @Entity
-@Table(name = "orders", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"buyer_id", "order_number"})
-})
+@Table(name = "orders", uniqueConstraints = @UniqueConstraint(columnNames = "order_number"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "order_id")
     private Long id;
 
     @Column(name = "order_number", nullable = false)
     private String orderNumber;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "buyer_id", nullable = false)
-    private Company buyer;
+    @Column(name = "buyer_id", nullable = false)
+    private Long buyerId;
 
     @Column(name = "item_name", nullable = false)
     private String itemName;
@@ -59,9 +56,8 @@ public class Order extends BaseEntity {
     @Column(name = "fully_paid_at")
     private LocalDateTime fullyPaidAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "supplier_id", nullable = false)
-    private Company supplier;
+    @Column(name = "supplier_id", nullable = false)
+    private Long supplierId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_order_id")
@@ -139,7 +135,10 @@ public class Order extends BaseEntity {
             Order parentOrder
     ) {
         this.orderNumber = orderNumber;
-        this.buyer = buyer;
+        if (buyer == null || buyer.getId() == null || supplier == null || supplier.getId() == null) {
+            throw new IllegalArgumentException("Persisted order parties are required");
+        }
+        this.buyerId = buyer.getId();
         this.itemName = itemName;
         this.quantity = quantity;
         this.orderAmount = orderAmount;
@@ -149,7 +148,7 @@ public class Order extends BaseEntity {
         this.orderStatus = orderStatus;
         this.acceptedAt = acceptedAt;
         this.fullyPaidAt = fullyPaidAt;
-        this.supplier = supplier;
+        this.supplierId = supplier.getId();
         this.parentOrder = parentOrder;
     }
 }

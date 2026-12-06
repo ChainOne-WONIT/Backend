@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
 import wonit.chainone.backend.domain.credit.repository.LimitApplicationRepository;
@@ -25,6 +26,7 @@ import wonit.chainone.backend.domain.employee.service.CurrentEmployeeProvider;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 import wonit.chainone.backend.domain.loan.repository.LoanQueryRepository;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
@@ -63,6 +65,8 @@ public class EmployeeMessageService {
     private final MessageLogRepository messageLogRepository;
     private final LogRepository logRepository;
     private final CurrentEmployeeProvider currentEmployeeProvider;
+    private final OrderRepository orderRepository;
+    private final CompanyRepository companyRepository;
 
     public List<EmployeeMessageResponse> messages(Jwt jwt) {
         Employee employee = currentEmployeeProvider.require(jwt);
@@ -149,6 +153,7 @@ public class EmployeeMessageService {
     }
 
     private String loanDetail(Loan loan) {
-        return "LN-" + loan.getId() + " " + loan.getOrder().getSupplier().getCompanyName();
+        Long supplierId = orderRepository.findById(loan.getOrderId()).orElseThrow().getSupplierId();
+        return "LN-" + loan.getId() + " " + companyRepository.findById(supplierId).orElseThrow().getCompanyName();
     }
 }

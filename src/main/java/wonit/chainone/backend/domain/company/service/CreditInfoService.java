@@ -15,7 +15,7 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.exception.CreditInfoErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.company.repository.CreditInfoRepository;
+import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.repository.GradeRepository;
@@ -29,7 +29,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
 public class CreditInfoService {
     private final CreditInfoRepository creditInfoRepository;
     private final GradeRepository gradeRepository;
@@ -49,7 +49,7 @@ public class CreditInfoService {
         CreditInfoFlag flagFilter = parseFlag(flag);
         String nameFilter = isBlank(companyName) ? null : companyName.trim();
 
-        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(nameFilter, gradeFilter,
+        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(
                 flagFilter == CreditInfoFlag.DELINQUENCY,
                 flagFilter == CreditInfoFlag.TAX_ARREARS,
                 flagFilter == CreditInfoFlag.BANKRUPTCY);
@@ -57,10 +57,18 @@ public class CreditInfoService {
             return List.of();
         }
         Map<Long, Grade> latestGrades = findLatestGrades(creditInfos);
+        Map<Long, Company> companies = companyRepository.findAllById(
+                        creditInfos.stream().map(CreditInfo::getCompanyId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Company::getId, Function.identity()));
 
         return creditInfos.stream()
+                .filter(creditInfo -> companies.containsKey(creditInfo.getCompanyId()))
+                .filter(creditInfo -> nameFilter == null || companies.get(creditInfo.getCompanyId())
+                        .getCompanyName().toLowerCase(Locale.ROOT).contains(nameFilter.toLowerCase(Locale.ROOT)))
+                .filter(creditInfo -> gradeFilter == null || (latestGrades.get(creditInfo.getCompanyId()) != null
+                        && latestGrades.get(creditInfo.getCompanyId()).getGradeStatus() == gradeFilter))
                 .map(creditInfo -> CreditInfoResponse.of(creditInfo,
-                        latestGrades.get(creditInfo.getCompany().getId())))
+                        companies.get(creditInfo.getCompanyId()), latestGrades.get(creditInfo.getCompanyId())))
                 .toList();
     }
 
@@ -69,7 +77,7 @@ public class CreditInfoService {
      * 기존 줄을 고치지 않고 credit_info에 새 줄을 추가하며, 보내지 않은 값은 직전 줄 값을 그대로 씁니다.
      * 수정 사유는 log에 UPDATE_CREDIT_INFO로 남기고, target_id에는 새 credit_info id를 넣습니다.
      */
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public CreditInfoResponse updateCreditInfo(Long companyId, Long employeeId, CreditInfoUpdateRequest request) {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.COMPANY_NOT_FOUND));
@@ -88,7 +96,7 @@ public class CreditInfoService {
                 .build());
 
         Grade latestGrade = findLatestGrades(List.of(saved)).get(companyId);
-        return CreditInfoResponse.of(saved, latestGrade);
+        return CreditInfoResponse.of(saved, company, latestGrade);
     }
 
     private CreditInfo nextCreditInfo(Company company, CreditInfo previous, CreditInfoUpdateRequest request) {
@@ -139,7 +147,7 @@ public class CreditInfoService {
 
     private Map<Long, Grade> findLatestGrades(List<CreditInfo> creditInfos) {
         List<Long> companyIds = creditInfos.stream()
-                .map(creditInfo -> creditInfo.getCompany().getId())
+                .map(CreditInfo::getCompanyId)
                 .toList();
         return gradeRepository.findLatestByCompanyIds(companyIds).stream()
                 .collect(Collectors.toMap(grade -> grade.getCompany().getId(), Function.identity(),

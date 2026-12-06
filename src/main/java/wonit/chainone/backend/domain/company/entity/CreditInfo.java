@@ -16,12 +16,11 @@ import wonit.chainone.backend.global.common.BaseEntity;
 public class CreditInfo extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "credit_info_id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "company_id", nullable = false)
-    private Company company;
+    @Column(name = "company_id", nullable = false)
+    private Long companyId;
 
     /** 정보 기준일. 기업마다 이 날짜가 가장 늦은 행을 최신 심사 정보로 봅니다. */
     @Column(name = "base_date")
@@ -108,7 +107,10 @@ public class CreditInfo extends BaseEntity {
             BigDecimal selling,
             BigDecimal costOfSales
     ) {
-        this.company = company;
+        if (company == null || company.getId() == null) {
+            throw new IllegalArgumentException("A persisted company is required");
+        }
+        this.companyId = company.getId();
         this.baseDate = baseDate;
         this.hasDelinquency = hasDelinquency;
         this.hasTaxArrears = hasTaxArrears;

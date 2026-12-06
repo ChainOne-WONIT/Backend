@@ -12,9 +12,9 @@ import wonit.chainone.backend.domain.order.entity.Order;
  */
 public interface OrderCounterpartyRepository extends JpaRepository<Order, Long> {
     @Query("""
-            select distinct case when o.buyer.id = :companyId then o.supplier.id else o.buyer.id end
+            select distinct case when o.buyerId = :companyId then o.supplierId else o.buyerId end
             from Order o
-            where (o.buyer.id = :companyId or o.supplier.id = :companyId)
+            where (o.buyerId = :companyId or o.supplierId = :companyId)
               and (o.orderStatus is null or o.orderStatus not in :excludedStatuses)
             """)
     List<Long> findCounterpartyIds(@Param("companyId") Long companyId,
@@ -23,8 +23,8 @@ public interface OrderCounterpartyRepository extends JpaRepository<Order, Long> 
     @Query("""
             select o from Order o
             where o.orderStatus in :statuses
-              and ((o.buyer.id = :companyId and o.supplier.id in :counterpartyIds)
-                or (o.supplier.id = :companyId and o.buyer.id in :counterpartyIds))
+              and ((o.buyerId = :companyId and o.supplierId in :counterpartyIds)
+                or (o.supplierId = :companyId and o.buyerId in :counterpartyIds))
             """)
     List<Order> findWithCounterparties(@Param("companyId") Long companyId,
                                        @Param("counterpartyIds") Collection<Long> counterpartyIds,

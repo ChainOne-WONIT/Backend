@@ -21,6 +21,7 @@ import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.global.handler.GlobalExceptionHandler;
 import wonit.chainone.backend.global.security.SecurityConfig;
 
@@ -32,6 +33,7 @@ class CounterpartyControllerTest {
     @Autowired MockMvc mvc;
     @Autowired JwtEncoder encoder;
     @MockitoBean CompanyRepository companies;
+    @MockitoBean OrderRepository orders;
 
     private String bearer(String type, long remainingSeconds) {
         Instant now = Instant.now();
@@ -72,6 +74,7 @@ class CounterpartyControllerTest {
                 null, null, null, null, null);
         when(companies.findPublicDetail(2L, 1L, CompanyStatus.APPROVED))
                 .thenReturn(java.util.Optional.of(new PublicCompanyDetailResponse(peer, 0, 3)));
+        when(orders.countByBuyerIdAndSupplierId(1L, 2L)).thenReturn(3L);
         mvc.perform(get("/api/v1/companies/counterparties/2").header("Authorization", bearer("COMPANY", 300)))
                 .andExpect(status().isOk()).andExpect(content().json("""
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.","error":null,

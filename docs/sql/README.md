@@ -1,6 +1,7 @@
 # MySQL schema changes for employee review
 
-The application uses `spring.jpa.hibernate.ddl-auto=update`, which does not
+The application uses `spring.jpa.hibernate.ddl-auto=none` after the dual-DB
+split. Earlier versions used `update`, which did not
 backfill existing rows or reliably expand a native MySQL `ENUM`. Apply these
 one-time SQL changes **before** starting the application version that contains
 `LimitApplication.applicationNumber` and `LimitApplicationStatus.REVIEWING`.
@@ -67,5 +68,13 @@ For the review list's `excludeReason` field, run
 For the review detail's basis order, run
 `20261203_add_limit_application_basis_order.sql` once if `basis_order_id` is absent.
 Existing rejected applications have no stored reason and return `null` until
-their reasons are backfilled. The application currently uses Hibernate schema
-update, but environments with managed migrations must apply this SQL first.
+their reasons are backfilled. Apply this SQL before deploying code that reads
+the new column.
+
+## Dual DB split (#58)
+
+Follow `dual-db-rollout.md` for the observed state, review checkpoints, and
+order of changes. The four empty trade tables have already been created in
+`team2_chainone`; `20261204_create_trade_tables.sql` is retained as an audit
+record and must not be rerun. The follow-up `base_date` column and RDS foreign
+key removal have not been applied as part of this branch.

@@ -27,11 +27,11 @@ public class OrderPaymentService {
     private final LoanRepository loanRepository;
     private final Clock clock;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentRegistrationResponse registerPayment(Long companyId, Long orderId) {
         var order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!companyId.equals(order.getBuyer().getId())) {
+        if (!companyId.equals(order.getBuyerId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         order.markPaid();
@@ -48,7 +48,7 @@ public class OrderPaymentService {
                 payment.getPaymentDate(), payment.getPaymentAmount(), payment.getReceiptStatus());
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentConfirmationResponse confirmPayment(Long companyId, Long orderId) {
         Order order = findPaidOrderForSupplier(companyId, orderId);
         OrderPayment payment = findPayment(order);
@@ -63,7 +63,7 @@ public class OrderPaymentService {
                 payment.getReceivedAt(), null);
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentNotReceivedResponse reportNotReceived(Long companyId, Long orderId) {
         Order order = findPaidOrderForSupplier(companyId, orderId);
         OrderPayment payment = findPayment(order);
@@ -75,7 +75,7 @@ public class OrderPaymentService {
     private Order findPaidOrderForSupplier(Long companyId, Long orderId) {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!companyId.equals(order.getSupplier().getId())) {
+        if (!companyId.equals(order.getSupplierId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         if (!"PAID".equals(order.getOrderStatus())) {

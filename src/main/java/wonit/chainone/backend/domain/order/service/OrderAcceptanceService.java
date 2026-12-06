@@ -15,11 +15,11 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 public class OrderAcceptanceService {
     private final OrderRepository orderRepository;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public OrderAcceptanceResponse accept(Long companyId, Long orderId) {
         var order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!companyId.equals(order.getSupplier().getId())) {
+        if (!companyId.equals(order.getSupplierId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         order.accept(LocalDateTime.now());

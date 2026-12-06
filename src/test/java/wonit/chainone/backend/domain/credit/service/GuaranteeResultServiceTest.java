@@ -57,6 +57,7 @@ class GuaranteeResultServiceTest {
     void setUp() {
         reviewer = Employee.builder().employeeNumber("E7").name("이도윤").role(EmployeeRole.REVIEWER).build();
         supplier = Company.builder().companyName("청운테크(주)").build();
+        ReflectionTestUtils.setField(supplier, "id", 3L);
         jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("EMPLOYEE:7")
                 .claim("accountType", "EMPLOYEE").build();
     }
@@ -200,9 +201,12 @@ class GuaranteeResultServiceTest {
 
     private LimitApplication application(LimitApplicationStatus status) {
         Company buyer = Company.builder().companyName("대한오토(주)").build();
+        ReflectionTestUtils.setField(buyer, "id", 8L);
         Account account = Account.builder().company(supplier).bankCode("001").accountCode("1").build();
+        CreditInfo creditInfo = CreditInfo.builder().company(supplier).build();
+        ReflectionTestUtils.setField(creditInfo, "id", 1L);
         LimitApplication application = LimitApplication.builder().supplierCompany(supplier).buyerCompany(buyer)
-                .account(account).creditInfo(CreditInfo.builder().company(supplier).build()).status(status).build();
+                .account(account).creditInfo(creditInfo).status(status).build();
         ReflectionTestUtils.setField(application, "id", 29L);
         return application;
     }

@@ -11,13 +11,9 @@ import wonit.chainone.backend.domain.order.enums.ReceiptStatus;
 public interface OrderPaymentQueryRepository extends JpaRepository<OrderPayment, Long> {
     @Query("""
             select p from OrderPayment p
-            join fetch p.order o join fetch o.buyer b join fetch o.supplier s
+            join fetch p.order o
             where (:receiptStatus is null or p.receiptStatus = :receiptStatus)
-              and (:companyName is null
-                   or lower(b.companyName) like lower(concat('%', :companyName, '%'))
-                   or lower(s.companyName) like lower(concat('%', :companyName, '%')))
             order by o.expectedPaymentDate asc, p.id asc
             """)
-    List<OrderPayment> search(@Param("receiptStatus") ReceiptStatus receiptStatus,
-                              @Param("companyName") String companyName);
+    List<OrderPayment> search(@Param("receiptStatus") ReceiptStatus receiptStatus);
 }

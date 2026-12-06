@@ -37,7 +37,7 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
     // 거절할 대출을 잠그고 대출 받은 기업까지 읽는다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-            select l from Loan l join fetch l.order o join fetch o.supplier
+            select l from Loan l
             where l.id = :loanId
             """)
     Optional<Loan> findForReview(@Param("loanId") Long loanId);
@@ -46,7 +46,6 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select l from Loan l
-            join fetch l.order o join fetch o.supplier
             join fetch l.creditLimit
             where l.id = :loanId
             """)

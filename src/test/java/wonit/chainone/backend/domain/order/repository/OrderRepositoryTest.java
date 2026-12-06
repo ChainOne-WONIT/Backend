@@ -21,7 +21,8 @@ import wonit.chainone.backend.domain.order.entity.Order;
 @AutoConfigureTestDatabase(replace = NONE)
 @org.springframework.context.annotation.Import({
         wonit.chainone.backend.domain.order.service.OrderRegistrationService.class,
-        wonit.chainone.backend.domain.order.service.OrderAcceptanceService.class})
+        wonit.chainone.backend.domain.order.service.OrderAcceptanceService.class,
+        wonit.chainone.backend.TestTradeTransactionConfig.class})
 class OrderRepositoryTest {
     @Autowired
     private wonit.chainone.backend.domain.order.service.OrderRegistrationService registrationService;
@@ -83,8 +84,8 @@ class OrderRepositoryTest {
         Order stored = orderRepository.findByIdAndParticipantId(first.orderId(), myCompany.getId()).orElseThrow();
         assertThat(stored.getOrderNumber()).isEqualTo(first.orderNumber());
         assertThat(stored.getOrderStatus()).isEqualTo("PENDING");
-        assertThat(stored.getBuyer().getId()).isEqualTo(myCompany.getId());
-        assertThat(stored.getSupplier().getId()).isEqualTo(counterparty.getId());
+        assertThat(stored.getBuyerId()).isEqualTo(myCompany.getId());
+        assertThat(stored.getSupplierId()).isEqualTo(counterparty.getId());
         assertThat(stored.getOrderAmount()).isEqualByComparingTo("240000000");
         assertThat(stored.getParentOrder()).isNull();
         assertThat(orderRepository.findByIdAndParticipantId(first.orderId(), counterparty.getId())).isPresent();

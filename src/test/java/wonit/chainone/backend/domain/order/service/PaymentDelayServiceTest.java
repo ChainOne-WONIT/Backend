@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.employee.service.EmployeeResolver;
 import wonit.chainone.backend.domain.order.dto.response.PaymentDelayResponse;
 import wonit.chainone.backend.domain.order.entity.Order;
@@ -26,10 +27,11 @@ import wonit.chainone.backend.domain.order.repository.OrderPaymentQueryRepositor
 class PaymentDelayServiceTest {
     @Mock OrderPaymentQueryRepository payments;
     @Mock EmployeeResolver employeeResolver;
+    @Mock CompanyRepository companies;
 
     @Test
     void paymentsMapOrderPartiesAndDelayDays() {
-        PaymentDelayService service = new PaymentDelayService(payments, employeeResolver);
+        PaymentDelayService service = new PaymentDelayService(payments, companies, employeeResolver);
         Company buyer = company(3L, "청운테크(주)");
         Company supplier = company(4L, "동진산업(주)");
         LocalDate expected = LocalDate.now().minusDays(18);
@@ -40,7 +42,9 @@ class PaymentDelayServiceTest {
                 .receiptStatus(ReceiptStatus.NOT_RECEIVED).build();
         ReflectionTestUtils.setField(payment, "id", 21L);
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("EMPLOYEE:7").build();
-        when(payments.search(ReceiptStatus.NOT_RECEIVED, null)).thenReturn(List.of(payment));
+        when(payments.search(ReceiptStatus.NOT_RECEIVED)).thenReturn(List.of(payment));
+        when(companies.findById(3L)).thenReturn(java.util.Optional.of(buyer));
+        when(companies.findById(4L)).thenReturn(java.util.Optional.of(supplier));
 
         List<PaymentDelayResponse> result = service.payments(ReceiptStatus.NOT_RECEIVED, " ", jwt);
 

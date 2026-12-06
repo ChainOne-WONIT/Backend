@@ -22,7 +22,7 @@ public class OrderRegistrationService {
     private final OrderRepository orderRepository;
     private final CompanyRepository companyRepository;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public OrderRegistrationResponse register(Long buyerId, OrderRegistrationRequest request) {
         long paymentDays = ChronoUnit.DAYS.between(request.deliveryDueDate(), request.expectedPaymentDate());
         if (buyerId.equals(request.supplierId()) || paymentDays < 0 || paymentDays > 60) {
@@ -62,7 +62,7 @@ public class OrderRegistrationService {
         }
         Order parentOrder = orderRepository.findByIdForUpdate(parentOrderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!buyerId.equals(parentOrder.getSupplier().getId())) {
+        if (!buyerId.equals(parentOrder.getSupplierId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         boolean accepted = switch (parentOrder.getOrderStatus()) {

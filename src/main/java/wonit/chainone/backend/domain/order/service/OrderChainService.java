@@ -21,6 +21,7 @@ import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.employee.service.CurrentEmployeeProvider;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanStatus;
@@ -36,7 +37,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
  * 맨 위 발주(부모가 없거나 부모가 수락되지 않은 발주)부터 끝 발주까지의 갈래마다 체인 하나를 만든다.
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
 @RequiredArgsConstructor
 public class OrderChainService {
     static final String ROOT_TIER = "시작 기업";
@@ -45,6 +46,7 @@ public class OrderChainService {
     private final OrderChainRepository orderChainRepository;
     private final LoanQueryRepository loanQueryRepository;
     private final AlertRepository alertRepository;
+    private final CompanyRepository companyRepository;
     private final CurrentEmployeeProvider currentEmployeeProvider;
 
     public List<OrderChainResponse> chains(List<String> companyNames, String tier, Jwt jwt) {
@@ -64,7 +66,7 @@ public class OrderChainService {
 
         Set<Long> orderIds = paths.stream().flatMap(List::stream).map(Order::getId).collect(Collectors.toSet());
         Map<Long, List<Loan>> loansByOrder = loanQueryRepository.findByOrderIds(orderIds).stream()
-                .collect(Collectors.groupingBy(loan -> loan.getOrder().getId()));
+                .collect(Collectors.groupingBy(Loan::getOrderId));
         Map<Long, BigDecimal> repaid = repaidPrincipal(loansByOrder);
         Map<Long, AlertStage> stages = alertStages(paths);
 
@@ -124,8 +126,8 @@ public class OrderChainService {
     // 노드 위치: 0 = 시작 기업(맨 위 발주의 발주 기업), n = n차(n번째 발주의 공급 기업)
     private List<Company> nodeCompanies(List<Order> path) {
         List<Company> companies = new ArrayList<>();
-        companies.add(path.getFirst().getBuyer());
-        path.forEach(order -> companies.add(order.getSupplier()));
+        companies.add(company(path.getFirst().getBuyerId()));
+        path.forEach(order -> companies.add(company(order.getSupplierId())));
         return companies;
     }
 
@@ -198,12 +200,17 @@ public class OrderChainService {
                     .map(loan -> new OrderChainResponse.ChainLoan(loan.getId(), loan.getLoanAmount(), loan.getStatus()))
                     .orElse(null);
             chainOrders.add(new OrderChainResponse.ChainOrder(order.getId(), order.getOrderNumber(),
-                    order.getBuyer().getCompanyName(), order.getSupplier().getCompanyName(),
+                    company(order.getBuyerId()).getCompanyName(), company(order.getSupplierId()).getCompanyName(),
                     order.getOrderAmount(), order.getOrderStatus(), chainLoan));
         }
 
         Order root = path.getFirst();
-        return new OrderChainResponse(root.getId(), root.getBuyer().getCompanyName(),
+        return new OrderChainResponse(root.getId(), company(root.getBuyerId()).getCompanyName(),
                 root.getOrderAmount(), loanBalance, nodes, chainOrders);
+    }
+
+    private Company company(Long id) {
+        return companyRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Order company does not exist: " + id));
     }
 }

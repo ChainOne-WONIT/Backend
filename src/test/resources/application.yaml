@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: backend
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  datasource:
+    rds:
+      url: jdbc:h2:mem:test-rds;MODE=MySQL
+      username: sa
+      password:
+      driver-class-name: org.h2.Driver
+    trade:
+      url: jdbc:h2:mem:test-trade;MODE=MySQL
+      username: sa
+      password:
+      driver-class-name: org.h2.Driver
+
+auth:
+  jwt:
+    secret: ${JWT_SECRET:a-32-byte-or-longer-test-secret-value}
+    access-token-minutes: 60

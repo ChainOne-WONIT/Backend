@@ -22,10 +22,10 @@ public class OrderDeliveryService {
     private final DeliveryRepository deliveryRepository;
     private final Clock clock;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public DeliveryRegistrationResponse registerDelivery(Long companyId, Long orderId) {
         Order order = findOrderForUpdate(orderId);
-        requireCompany(companyId, order.getSupplier().getId());
+        requireCompany(companyId, order.getSupplierId());
         order.markDelivered();
         LocalDateTime now = LocalDateTime.now(clock);
         var today = now.toLocalDate();
@@ -34,6 +34,7 @@ public class OrderDeliveryService {
                 .deliveryDate(today)
                 .registeredAt(now)
                 .delayed(order.getDeliveryDueDate() != null && today.isAfter(order.getDeliveryDueDate()))
+                .autoConfirmed(false)
                 .paymentDeadline(today.plusDays(60))
                 .autoConfirmed(false)
                 .build();
@@ -42,10 +43,10 @@ public class OrderDeliveryService {
                 delivery.getDeliveryDate(), delivery.getDelayed(), delivery.getPaymentDeadline());
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public ReceiptConfirmationResponse confirmReceipt(Long companyId, Long orderId) {
         Order order = findOrderForUpdate(orderId);
-        requireCompany(companyId, order.getBuyer().getId());
+        requireCompany(companyId, order.getBuyerId());
         if (!"DELIVERED".equals(order.getOrderStatus())) {
             throw new GeneralException(OrderErrorCode.ORDER_STATUS_CONFLICT);
         }
@@ -53,7 +54,7 @@ public class OrderDeliveryService {
         return confirm(order, delivery, LocalDateTime.now(clock), false);
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public boolean autoConfirmReceipt(Long orderId) {
         Order order = findOrderForUpdate(orderId);
         if (!"DELIVERED".equals(order.getOrderStatus())) {

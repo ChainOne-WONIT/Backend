@@ -52,7 +52,9 @@ class OrderAcceptanceControllerTest {
     void setUp() {
         var supplier = Company.builder().companyName("공급 기업").build();
         ReflectionTestUtils.setField(supplier, "id", 2L);
-        order = Order.builder().supplier(supplier).orderStatus("PENDING").build();
+        var buyer = Company.builder().companyName("구매 기업").build();
+        ReflectionTestUtils.setField(buyer, "id", 1L);
+        order = Order.builder().buyer(buyer).supplier(supplier).orderStatus("PENDING").build();
         ReflectionTestUtils.setField(order, "id", 10L);
         when(orderRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(order));
     }
