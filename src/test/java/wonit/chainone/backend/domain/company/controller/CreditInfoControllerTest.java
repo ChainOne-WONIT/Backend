@@ -1,5 +1,6 @@
 package wonit.chainone.backend.domain.company.controller;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -47,7 +48,7 @@ class CreditInfoControllerTest {
         when(creditInfoService.getCreditInfos(null, "EXCLUDED", null)).thenReturn(List.of(
                 new CreditInfoResponse(41L, 4L, "동진산업(주)", GradeStatus.EXCLUDED, new BigDecimal("0.094"),
                         3, new BigDecimal("900000000"), new BigDecimal("340.00"),
-                        false, true, false)));
+                        false, true, null)));
 
         mockMvc.perform(get("/api/v1/credit-infos")
                         .param("gradeStatus", "EXCLUDED")
@@ -65,7 +66,7 @@ class CreditInfoControllerTest {
                 .andExpect(jsonPath("$.result[0].debtRatio").value(340.00))
                 .andExpect(jsonPath("$.result[0].hasDelinquency").value(false))
                 .andExpect(jsonPath("$.result[0].hasTaxArrears").value(true))
-                .andExpect(jsonPath("$.result[0].hasBankruptcy").value(false));
+                .andExpect(jsonPath("$.result[0].hasBankruptcy").value(nullValue()));
         verify(creditInfoService).getCreditInfos(null, "EXCLUDED", null);
     }
 

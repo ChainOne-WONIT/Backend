@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.repository;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +40,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Query("select a from Alert a join fetch a.company where a.id = :alertId")
     Optional<Alert> findWithCompanyById(@Param("alertId") Long alertId);
+
+    @Query("""
+            select count(distinct a.company.id) from Alert a
+            where (a.endAt is null or a.endAt > :now) and a.totalScore >= :minScore
+            """)
+    long countActiveCompaniesWithScoreAtLeast(@Param("now") LocalDateTime now,
+                                              @Param("minScore") BigDecimal minScore);
 
     @Query("""
             select a from Alert a join fetch a.company c
