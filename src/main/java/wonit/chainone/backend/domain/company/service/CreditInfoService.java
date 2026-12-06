@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -42,11 +41,6 @@ public class CreditInfoService {
     private final CompanyRepository companyRepository;
     private final EmployeeRepository employeeRepository;
     private final LogRepository logRepository;
-
-    /** 최신 credit_info를 고르는 기준. 정보 기준일이 늦을수록, 같으면 id가 클수록 최신입니다. */
-    private static final Comparator<CreditInfo> LATEST_FIRST_ORDER = Comparator
-            .comparing(CreditInfo::getBaseDate, Comparator.nullsFirst(Comparator.naturalOrder()))
-            .thenComparing(CreditInfo::getId);
 
     /** 화면의 플래그 검색 조건. DB에 저장하지 않고 검색 조건을 만들 때만 씁니다. */
     private enum CreditInfoFlag {
@@ -86,7 +80,7 @@ public class CreditInfoService {
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.COMPANY_NOT_FOUND));
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.EMPLOYEE_NOT_FOUND));
-        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(companyId).orElse(null);
+        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByIdDesc(companyId).orElse(null);
 
         CreditInfo saved = creditInfoRepository.save(nextCreditInfo(company, previous, request));
         logRepository.save(Log.builder()
@@ -137,16 +131,16 @@ public class CreditInfoService {
     }
 
     private CreditInfoLogResponse toLogResponse(Log log, List<CreditInfo> companyCreditInfos) {
-        CreditInfo after = companyCreditInfos.stream()
-                .filter(creditInfo -> creditInfo.getId().equals(log.getTargetId()))
-                .findFirst()
-                .orElse(null);
-        // 비교 대상은 수정 직전에 최신이던 줄이다. 수정 API와 같은 기준(정보 기준일, 같으면 id)으로,
-        // 수정으로 생긴 줄보다 먼저 저장된 줄 중에서 고른다. id만 보면 예전 기준일 자료와 비교될 수 있다.
-        CreditInfo before = companyCreditInfos.stream()
-                .filter(creditInfo -> log.getTargetId() != null && creditInfo.getId() < log.getTargetId())
-                .max(LATEST_FIRST_ORDER)
-                .orElse(null);
+        // 비교 대상은 수정 직전에 최신이던 줄, 즉 수정으로 생긴 줄 바로 앞에 저장된 같은 기업의 줄이다.
+        CreditInfo after = null;
+        CreditInfo before = null;
+        for (CreditInfo creditInfo : companyCreditInfos) {
+            if (creditInfo.getId().equals(log.getTargetId())) {
+                after = creditInfo;
+                break;
+            }
+            before = creditInfo;
+        }
         return new CreditInfoLogResponse(
                 log.getId(),
                 log.getCreatedAt(),
@@ -181,9 +175,6 @@ public class CreditInfoService {
         }
         return CreditInfo.builder()
                 .company(company)
-                // 수정은 같은 기준일 정보를 고치는 것이므로 직전 줄의 기준일을 그대로 쓴다.
-                // 기준일이 같으면 id가 큰 새 줄이 최신으로 잡힌다. 직전 줄이 없으면 오늘을 기준일로 둔다.
-                .baseDate(hasPrevious && previous.getBaseDate() != null ? previous.getBaseDate() : LocalDate.now())
                 .businessYears(valueOrPrevious(request.businessYears(), hasPrevious ? previous.getBusinessYears() : null))
                 .revenue(valueOrPrevious(request.revenue(), hasPrevious ? previous.getRevenue() : null))
                 .totalLiabilities(valueOrPrevious(request.totalLiabilities(),

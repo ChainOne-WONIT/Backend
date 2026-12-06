@@ -15,7 +15,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -177,7 +176,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("3400000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(4L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(4L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(4L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> {
             CreditInfo saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 42L);
@@ -214,7 +213,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("1900000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(2L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(2L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(2L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(2L))).thenReturn(List.of());
 
@@ -225,7 +224,6 @@ class CreditInfoServiceTest {
         ArgumentCaptor<CreditInfo> saved = ArgumentCaptor.forClass(CreditInfo.class);
         verify(creditInfoRepository).save(saved.capture());
         assertEquals(8, saved.getValue().getBusinessYears());
-        assertEquals(LocalDate.of(2026, 11, 1), saved.getValue().getBaseDate());
         assertFalse(saved.getValue().getHasDelinquency());
         assertFalse(saved.getValue().getHasBankruptcy());
         assertFalse(saved.getValue().getHasRehabilitation());
@@ -239,7 +237,7 @@ class CreditInfoServiceTest {
         Company company = company(5L, "신규기업");
         when(companyRepository.findById(5L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(5L)).thenReturn(Optional.empty());
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(5L)).thenReturn(Optional.empty());
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(5L))).thenReturn(List.of());
 
@@ -293,28 +291,6 @@ class CreditInfoServiceTest {
         assertEquals("세금 체납 없음 → 있음", first.content());
         assertEquals("국세청 체납 확인 (11-20)", first.reason());
         assertEquals("최초 입력", result.get(1).content());
-    }
-
-    @Test
-    void logsCompareWithLatestRowByBaseDateNotLargestId() {
-        Company ace = company(901L, "에이스정밀(주)");
-        // 11번이 최신(기준일 11-15), 12번은 나중에 저장됐지만 예전 기준일(06-30) 자료다.
-        CreditInfo latest = creditInfo(11L, ace, false, false, false, false, null, null);
-        ReflectionTestUtils.setField(latest, "baseDate", LocalDate.of(2026, 11, 15));
-        CreditInfo olderPeriod = creditInfo(12L, ace, false, false, false, false, null, null);
-        ReflectionTestUtils.setField(olderPeriod, "baseDate", LocalDate.of(2026, 6, 30));
-        ReflectionTestUtils.setField(olderPeriod, "revenue", new BigDecimal("500000000"));
-        CreditInfo updated = creditInfo(16L, ace, false, true, false, false, null, null);
-        ReflectionTestUtils.setField(updated, "baseDate", LocalDate.of(2026, 11, 15));
-        Log aceLog = log(20L, ace, employee(7L), 16L, "스웨거 테스트", LocalDateTime.of(2026, 12, 6, 10, 38));
-        when(logRepository.searchByActionType(LogActionType.UPDATE_CREDIT_INFO, null, null, null, null))
-                .thenReturn(List.of(aceLog));
-        when(creditInfoRepository.findByCompanyIdInOrderByIdAsc(List.of(901L)))
-                .thenReturn(List.of(latest, olderPeriod, updated));
-
-        List<CreditInfoLogResponse> result = service.getCreditInfoLogs(null, null, null, null);
-
-        assertEquals("세금 체납 없음 → 있음", result.get(0).content());
     }
 
     @Test
@@ -375,7 +351,6 @@ class CreditInfoServiceTest {
                                   BigDecimal totalLiabilities, BigDecimal totalEquity) {
         CreditInfo creditInfo = CreditInfo.builder()
                 .company(company)
-                .baseDate(LocalDate.of(2026, 11, 1))
                 .hasDelinquency(hasDelinquency)
                 .hasTaxArrears(hasTaxArrears)
                 .hasBankruptcy(hasBankruptcy)
