@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.company.repository;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
@@ -19,6 +20,15 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     boolean existsByBusinessNumber(String businessNumber);
 
     long countByStatus(CompanyStatus status);
+
+    /** 위험등급 평가 대상 기업 id를 afterId 다음부터 id 순서로 한 페이지씩 조회합니다. */
+    @Query("""
+            select c.id from Company c
+            where c.status = :status and c.id > :afterId
+            order by c.id
+            """)
+    List<Long> findIdsForRiskAssessment(@Param("status") CompanyStatus status, @Param("afterId") Long afterId,
+                                        Pageable pageable);
 
     /** 기업명에 검색어가 들어간 기업 id. trade DB 조회 대상을 좁힐 때 씁니다. */
     @Query("""
