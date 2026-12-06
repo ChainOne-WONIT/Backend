@@ -13,7 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -174,7 +173,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("3400000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(4L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(4L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(4L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> {
             CreditInfo saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 42L);
@@ -211,7 +210,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("1900000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(2L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(2L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(2L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(2L))).thenReturn(List.of());
 
@@ -222,7 +221,6 @@ class CreditInfoServiceTest {
         ArgumentCaptor<CreditInfo> saved = ArgumentCaptor.forClass(CreditInfo.class);
         verify(creditInfoRepository).save(saved.capture());
         assertEquals(8, saved.getValue().getBusinessYears());
-        assertEquals(LocalDate.of(2026, 11, 1), saved.getValue().getBaseDate());
         assertFalse(saved.getValue().getHasDelinquency());
         assertFalse(saved.getValue().getHasBankruptcy());
         assertFalse(saved.getValue().getHasRehabilitation());
@@ -236,7 +234,7 @@ class CreditInfoServiceTest {
         Company company = company(5L, "신규기업");
         when(companyRepository.findById(5L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(5L)).thenReturn(Optional.empty());
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(5L)).thenReturn(Optional.empty());
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(5L))).thenReturn(List.of());
 
@@ -280,7 +278,6 @@ class CreditInfoServiceTest {
                                   BigDecimal totalLiabilities, BigDecimal totalEquity) {
         CreditInfo creditInfo = CreditInfo.builder()
                 .company(company)
-                .baseDate(LocalDate.of(2026, 11, 1))
                 .hasDelinquency(hasDelinquency)
                 .hasTaxArrears(hasTaxArrears)
                 .hasBankruptcy(hasBankruptcy)

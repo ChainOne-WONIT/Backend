@@ -1,6 +1,5 @@
 package wonit.chainone.backend.domain.company.service;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,7 +74,7 @@ public class CreditInfoService {
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.COMPANY_NOT_FOUND));
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.EMPLOYEE_NOT_FOUND));
-        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(companyId).orElse(null);
+        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByIdDesc(companyId).orElse(null);
 
         CreditInfo saved = creditInfoRepository.save(nextCreditInfo(company, previous, request));
         logRepository.save(Log.builder()
@@ -104,9 +103,6 @@ public class CreditInfoService {
         }
         return CreditInfo.builder()
                 .company(company)
-                // 수정은 같은 기준일 정보를 고치는 것이므로 직전 줄의 기준일을 그대로 쓴다.
-                // 기준일이 같으면 id가 큰 새 줄이 최신으로 잡힌다. 직전 줄이 없으면 오늘을 기준일로 둔다.
-                .baseDate(hasPrevious && previous.getBaseDate() != null ? previous.getBaseDate() : LocalDate.now())
                 .businessYears(valueOrPrevious(request.businessYears(), hasPrevious ? previous.getBusinessYears() : null))
                 .revenue(valueOrPrevious(request.revenue(), hasPrevious ? previous.getRevenue() : null))
                 .totalLiabilities(valueOrPrevious(request.totalLiabilities(),
