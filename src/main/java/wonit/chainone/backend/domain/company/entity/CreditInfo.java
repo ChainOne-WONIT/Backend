@@ -2,6 +2,7 @@ package wonit.chainone.backend.domain.company.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,6 +22,10 @@ public class CreditInfo extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id", nullable = false)
     private Company company;
+
+    /** 정보 기준일. 기업마다 이 날짜가 가장 늦은 행을 최신 심사 정보로 봅니다. */
+    @Column(name = "base_date")
+    private LocalDate baseDate;
 
     @Column(name = "has_delinquency")
     private Boolean hasDelinquency;
@@ -82,6 +87,7 @@ public class CreditInfo extends BaseEntity {
     @Builder
     public CreditInfo(
             Company company,
+            LocalDate baseDate,
             Boolean hasDelinquency,
             Boolean hasTaxArrears,
             Boolean hasRehabilitation,
@@ -103,6 +109,7 @@ public class CreditInfo extends BaseEntity {
             BigDecimal costOfSales
     ) {
         this.company = company;
+        this.baseDate = baseDate;
         this.hasDelinquency = hasDelinquency;
         this.hasTaxArrears = hasTaxArrears;
         this.hasRehabilitation = hasRehabilitation;
