@@ -1,9 +1,11 @@
 package wonit.chainone.backend.domain.company.service;
 
-import java.util.HashMap;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +37,7 @@ public class CreditInfoService {
     private final EmployeeRepository employeeRepository;
     private final LogRepository logRepository;
 
-    /** 화면의 플래그 검색 조건. DB에 저장하지 않고 목록을 거를 때만 씁니다. */
+    /** 화면의 플래그 검색 조건. DB에 저장하지 않고 검색 조건을 만들 때만 씁니다. */
     private enum CreditInfoFlag {
         DELINQUENCY,
         TAX_ARREARS,
@@ -47,7 +49,10 @@ public class CreditInfoService {
         CreditInfoFlag flagFilter = parseFlag(flag);
         String nameFilter = isBlank(companyName) ? null : companyName.trim();
 
-        List<CreditInfo> creditInfos = creditInfoRepository.findLatestByCompanyName(nameFilter);
+        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(nameFilter, gradeFilter,
+                flagFilter == CreditInfoFlag.DELINQUENCY,
+                flagFilter == CreditInfoFlag.TAX_ARREARS,
+                flagFilter == CreditInfoFlag.BANKRUPTCY);
         if (creditInfos.isEmpty()) {
             return List.of();
         }
@@ -56,8 +61,6 @@ public class CreditInfoService {
         return creditInfos.stream()
                 .map(creditInfo -> CreditInfoResponse.of(creditInfo,
                         latestGrades.get(creditInfo.getCompany().getId())))
-                .filter(response -> gradeFilter == null || gradeFilter == response.gradeStatus())
-                .filter(response -> flagFilter == null || hasFlag(response, flagFilter))
                 .toList();
     }
 
@@ -72,7 +75,7 @@ public class CreditInfoService {
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.COMPANY_NOT_FOUND));
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.EMPLOYEE_NOT_FOUND));
-        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByIdDesc(companyId).orElse(null);
+        CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(companyId).orElse(null);
 
         CreditInfo saved = creditInfoRepository.save(nextCreditInfo(company, previous, request));
         logRepository.save(Log.builder()
@@ -101,6 +104,9 @@ public class CreditInfoService {
         }
         return CreditInfo.builder()
                 .company(company)
+                // 수정은 같은 기준일 정보를 고치는 것이므로 직전 줄의 기준일을 그대로 쓴다.
+                // 기준일이 같으면 id가 큰 새 줄이 최신으로 잡힌다. 직전 줄이 없으면 오늘을 기준일로 둔다.
+                .baseDate(hasPrevious && previous.getBaseDate() != null ? previous.getBaseDate() : LocalDate.now())
                 .businessYears(valueOrPrevious(request.businessYears(), hasPrevious ? previous.getBusinessYears() : null))
                 .revenue(valueOrPrevious(request.revenue(), hasPrevious ? previous.getRevenue() : null))
                 .totalLiabilities(valueOrPrevious(request.totalLiabilities(),
@@ -135,20 +141,9 @@ public class CreditInfoService {
         List<Long> companyIds = creditInfos.stream()
                 .map(creditInfo -> creditInfo.getCompany().getId())
                 .toList();
-        Map<Long, Grade> latestGrades = new HashMap<>();
-        // 최신 순으로 정렬되어 있으므로 기업마다 처음 나온 등급이 가장 최근 등급입니다.
-        for (Grade grade : gradeRepository.findByCompanyIdInOrderByCalculatedAtDescIdDesc(companyIds)) {
-            latestGrades.putIfAbsent(grade.getCompany().getId(), grade);
-        }
-        return latestGrades;
-    }
-
-    private boolean hasFlag(CreditInfoResponse response, CreditInfoFlag flag) {
-        return switch (flag) {
-            case DELINQUENCY -> response.hasDelinquency();
-            case TAX_ARREARS -> response.hasTaxArrears();
-            case BANKRUPTCY -> response.hasBankruptcy();
-        };
+        return gradeRepository.findLatestByCompanyIds(companyIds).stream()
+                .collect(Collectors.toMap(grade -> grade.getCompany().getId(), Function.identity(),
+                        (first, second) -> first));
     }
 
     private GradeStatus parseGradeStatus(String gradeStatus) {

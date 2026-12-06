@@ -1,5 +1,6 @@
 package wonit.chainone.backend.domain.company.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +40,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
     List<Alert> findResolvedByCompanies(@Param("companyIds") Collection<Long> companyIds,
                                         @Param("since") LocalDateTime since,
                                         @Param("now") LocalDateTime now);
+
+    @Query("""
+            select count(distinct a.company.id) from Alert a
+            where (a.endAt is null or a.endAt > :now) and a.totalScore >= :minScore
+            """)
+    long countActiveCompaniesWithScoreAtLeast(@Param("now") LocalDateTime now,
+                                              @Param("minScore") BigDecimal minScore);
 
     @Query("""
             select a from Alert a join fetch a.company c
