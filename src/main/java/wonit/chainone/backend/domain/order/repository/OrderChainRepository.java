@@ -10,7 +10,7 @@ import wonit.chainone.backend.domain.order.entity.Order;
  */
 public interface OrderChainRepository extends Repository<Order, Long> {
     @Query("""
-            select o from Order o join fetch o.buyer join fetch o.supplier
+            select o from Order o
             where o.acceptedAt is not null
             order by o.id
             """)

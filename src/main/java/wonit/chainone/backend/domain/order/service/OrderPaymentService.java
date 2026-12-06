@@ -1,10 +1,6 @@
 package wonit.chainone.backend.domain.order.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
-import java.util.EnumSet;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,11 +9,7 @@ import wonit.chainone.backend.domain.order.dto.response.PaymentRegistrationRespo
 import wonit.chainone.backend.domain.order.dto.response.PaymentConfirmationResponse;
 import wonit.chainone.backend.domain.order.dto.response.PaymentNotReceivedResponse;
 import wonit.chainone.backend.domain.order.entity.Order;
-import wonit.chainone.backend.domain.loan.repository.LoanRepository;
-import wonit.chainone.backend.domain.loan.enums.LoanStatus;
-import wonit.chainone.backend.domain.loan.entity.Loan;
-import wonit.chainone.backend.domain.loan.entity.LoanRepayment;
-import wonit.chainone.backend.domain.loan.repository.LoanRepaymentRepository;
+import wonit.chainone.backend.domain.loan.service.LoanAutoRepaymentService;
 import wonit.chainone.backend.domain.order.entity.OrderPayment;
 import wonit.chainone.backend.domain.order.enums.ReceiptStatus;
 import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
@@ -31,15 +23,14 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 public class OrderPaymentService {
     private final OrderRepository orderRepository;
     private final OrderPaymentRepository orderPaymentRepository;
-    private final LoanRepository loanRepository;
-    private final LoanRepaymentRepository loanRepaymentRepository;
+    private final LoanAutoRepaymentService loanAutoRepaymentService;
     private final Clock clock;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentRegistrationResponse registerPayment(Long companyId, Long orderId) {
         var order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!companyId.equals(order.getBuyer().getId())) {
+        if (!companyId.equals(order.getBuyerId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         order.markPaid();
@@ -56,58 +47,22 @@ public class OrderPaymentService {
                 payment.getPaymentDate(), payment.getPaymentAmount(), payment.getReceiptStatus());
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentConfirmationResponse confirmPayment(Long companyId, Long orderId) {
         Order order = findPaidOrderForSupplier(companyId, orderId);
         OrderPayment payment = findPayment(order);
         LocalDateTime now = LocalDateTime.now(clock);
         payment.confirmReceipt(now);
         order.completePayment(now);
-        PaymentConfirmationResponse.RepaidLoan repaid = repayLoans(orderId, payment, now);
         orderRepository.flush();
+        // 들어온 대금으로 이 발주의 생산자금을 갚는다 (대출은 RDS라 따로 처리)
+        PaymentConfirmationResponse.RepaidLoan repaid = loanAutoRepaymentService.repay(payment, now);
         return new PaymentConfirmationResponse(orderId, order.getOrderStatus(), payment.getReceiptStatus(),
                 payment.getReceivedAt(), repaid);
     }
 
-    /**
-     * 입금된 대금으로 이 발주의 생산자금(실행·연체)을 자동 상환한다.
-     * 상환 기록을 남기고, 그만큼 기업 한도 사용액을 되돌린다.
-     */
-    private PaymentConfirmationResponse.RepaidLoan repayLoans(Long orderId, OrderPayment payment, LocalDateTime now) {
-        PaymentConfirmationResponse.RepaidLoan result = null;
-        for (Loan loan : loanRepository.findByOrderIdAndStatusIn(orderId,
-                EnumSet.of(LoanStatus.EXECUTED, LoanStatus.OVERDUE))) {
-            BigDecimal principal = loan.getLoanAmount();
-            loan.repay();
-            var limit = loan.getCreditLimit();
-            BigDecimal release = principal.min(limit.getUsedAmount());
-            if (release.signum() > 0) {
-                limit.release(release);
-            }
-            loanRepaymentRepository.save(LoanRepayment.builder()
-                    .loan(loan)
-                    .orderPayment(payment)
-                    .principalAmount(principal)
-                    .interestAmount(interest(loan, now))
-                    .repaidAt(now)
-                    .build());
-            result = new PaymentConfirmationResponse.RepaidLoan(loan.getId(), loan.getStatus().name(), principal);
-        }
-        return result;
-    }
 
-    /** 실행일부터 상환일까지 연이율로 계산한 이자 (이율이 없으면 0) */
-    private static BigDecimal interest(Loan loan, LocalDateTime now) {
-        if (loan.getLoanInterestRate() == null || loan.getLoanExecutionDate() == null) {
-            return BigDecimal.ZERO;
-        }
-        long days = Math.max(0, ChronoUnit.DAYS.between(loan.getLoanExecutionDate(), now.toLocalDate()));
-        return loan.getLoanAmount().multiply(loan.getLoanInterestRate())
-                .multiply(BigDecimal.valueOf(days))
-                .divide(BigDecimal.valueOf(365), 2, RoundingMode.HALF_UP);
-    }
-
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentNotReceivedResponse reportNotReceived(Long companyId, Long orderId) {
         Order order = findPaidOrderForSupplier(companyId, orderId);
         OrderPayment payment = findPayment(order);
@@ -119,7 +74,7 @@ public class OrderPaymentService {
     private Order findPaidOrderForSupplier(Long companyId, Long orderId) {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode.ORDER_NOT_FOUND));
-        if (!companyId.equals(order.getSupplier().getId())) {
+        if (!companyId.equals(order.getSupplierId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         if (!"PAID".equals(order.getOrderStatus())) {

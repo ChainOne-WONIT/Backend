@@ -6,11 +6,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.service.EmployeeResolver;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.loan.dto.response.LoanRejectResponse;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanReviewStatus;
 import wonit.chainone.backend.domain.loan.exception.LoanRejectErrorCode;
 import wonit.chainone.backend.domain.loan.repository.LoanRepository;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
@@ -27,6 +29,8 @@ public class EmployeeLoanRejectService {
     private final LoanRepository loanRepository;
     private final LogRepository logRepository;
     private final EmployeeResolver employeeResolver;
+    private final OrderRepository orderRepository;
+    private final CompanyRepository companyRepository;
 
     @Transactional
     public LoanRejectResponse reject(Long loanId, String reviewReason, Jwt jwt) {
@@ -43,7 +47,8 @@ public class EmployeeLoanRejectService {
                 .outcome(LogOutcome.SUCCESS)
                 .reason(reason)
                 .targetId(loan.getId())
-                .company(loan.getOrder().getSupplier())
+                .company(companyRepository.findById(orderRepository.findById(loan.getOrderId())
+                        .orElseThrow().getSupplierId()).orElseThrow())
                 .employee(employee)
                 .build());
         return new LoanRejectResponse(loan.getId(), loan.getReviewStatus(), loan.getReviewReason());

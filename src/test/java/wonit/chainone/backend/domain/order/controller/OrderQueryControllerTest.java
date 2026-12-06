@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.order.entity.Delivery;
 import wonit.chainone.backend.domain.order.entity.Order;
 import wonit.chainone.backend.domain.order.repository.DeliveryRepository;
@@ -55,10 +57,21 @@ class OrderQueryControllerTest {
     @MockitoBean OrderRepository orderRepository;
     @MockitoBean DeliveryRepository deliveryRepository;
     @MockitoBean OrderPaymentRepository orderPaymentRepository;
+    @MockitoBean CompanyRepository companyRepository;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderRegistrationService orderRegistrationService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderAcceptanceService orderAcceptanceService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderDeliveryService orderDeliveryService;
     @MockitoBean wonit.chainone.backend.domain.order.service.OrderPaymentService orderPaymentService;
+
+    @BeforeEach
+    void setUpCompanies() {
+        Company buyer = Company.builder().companyName("구매 기업").build();
+        Company supplier = Company.builder().companyName("공급 기업").build();
+        ReflectionTestUtils.setField(buyer, "id", 1L);
+        ReflectionTestUtils.setField(supplier, "id", 2L);
+        org.mockito.Mockito.lenient().when(companyRepository.findById(1L)).thenReturn(Optional.of(buyer));
+        org.mockito.Mockito.lenient().when(companyRepository.findById(2L)).thenReturn(Optional.of(supplier));
+    }
 
     @Test
     void listUsesCompanyIdFromJwtAndReturnsTheRequestedPage() throws Exception {

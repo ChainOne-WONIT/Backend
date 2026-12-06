@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.loan.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -36,9 +37,8 @@ public class Loan extends BaseEntity {
     @Column(name = "loan_interest_rate", precision = 10, scale = 6)
     private BigDecimal loanInterestRate;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "order_id", nullable = false)
-    private Order order;
+    @Column(name = "order_id", nullable = false)
+    private Long orderId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id")
@@ -77,14 +77,14 @@ public class Loan extends BaseEntity {
         }
         var application = creditLimit.getLimitApplication();
         // 한도는 기업 하나에 하나: 발주처(구매 기업)와 관계없이 그 기업이 받은 발주면 된다
-        if (!sameCompany(order.getSupplier(), application.getSupplierCompany())) {
+        if (order.getId() == null || !Objects.equals(order.getSupplierId(), application.getSupplierCompany().getId())) {
             throw new IllegalArgumentException("Order supplier must own the credit limit");
         }
         this.loanAmount = loanAmount;
         this.loanExecutionDate = loanExecutionDate;
         this.loanExpirationDate = loanExpirationDate;
         this.loanInterestRate = loanInterestRate;
-        this.order = order;
+        this.orderId = order.getId();
         this.employee = employee;
         this.creditLimit = creditLimit;
         this.status = status;
@@ -148,10 +148,5 @@ public class Loan extends BaseEntity {
         this.loanExpirationDate = expirationDate;
     }
 
-    private static boolean sameCompany(wonit.chainone.backend.domain.company.entity.Company first,
-                                       wonit.chainone.backend.domain.company.entity.Company second) {
-        return first == second || (first != null && second != null && first.getId() != null
-                && first.getId().equals(second.getId()));
-    }
 }
 

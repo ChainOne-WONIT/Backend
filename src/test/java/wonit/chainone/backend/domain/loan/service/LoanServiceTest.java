@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.account.entity.Account;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
@@ -45,6 +48,7 @@ import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,15 +57,19 @@ class LoanServiceTest {
     @Mock GradeRepository gradeRepository;
     @Mock EmployeeRepository employeeRepository;
     @Mock LogRepository logRepository;
+    @Mock OrderRepository orderRepository;
+    @Mock CompanyRepository companyRepository;
     @InjectMocks LoanService service;
 
     private final Company supplier = company(902L, "청운테크(주)");
     private final Company buyer = company(901L, "에이스정밀(주)");
+    private Order order;
 
     @Test
     void listWithoutStatusSearchesEveryStatus() {
         Loan loan = loan(14L, LoanStatus.REQUESTED);
-        when(loanRepository.search(EnumSet.allOf(LoanStatus.class), null, null)).thenReturn(List.of(loan));
+        when(loanRepository.search(EnumSet.allOf(LoanStatus.class))).thenReturn(List.of(loan));
+        stubListLookups();
 
         List<LoanSummaryResponse> result = service.getLoans(null, " ", null);
 
@@ -80,12 +88,15 @@ class LoanServiceTest {
 
     @Test
     void listParsesCommaSeparatedStatusesAndFilters() {
-        when(loanRepository.search(EnumSet.of(LoanStatus.REQUESTED, LoanStatus.HOLD), "청운", 902L))
-                .thenReturn(List.of());
+        Loan loan = loan(14L, LoanStatus.REQUESTED);
+        when(loanRepository.search(EnumSet.of(LoanStatus.REQUESTED, LoanStatus.HOLD))).thenReturn(List.of(loan));
+        stubListLookups();
 
-        service.getLoans("requested, HOLD,", "  청운 ", 902L);
+        assertEquals(1, service.getLoans("requested, HOLD,", "  청운 ", 902L).size());
+        assertEquals(0, service.getLoans("requested, HOLD,", "에이스", null).size());
+        assertEquals(0, service.getLoans("requested, HOLD,", null, 901L).size());
 
-        verify(loanRepository).search(EnumSet.of(LoanStatus.REQUESTED, LoanStatus.HOLD), "청운", 902L);
+        verify(loanRepository, times(3)).search(EnumSet.of(LoanStatus.REQUESTED, LoanStatus.HOLD));
     }
 
     @Test
@@ -94,7 +105,7 @@ class LoanServiceTest {
                 () -> service.getLoans("REQUESTED,DONE", null, null));
 
         assertEquals(LoanErrorCode.INVALID_LOAN_STATUS, exception.getErrorCode());
-        verify(loanRepository, never()).search(any(), any(), any());
+        verify(loanRepository, never()).search(any());
     }
 
     @Test
@@ -103,6 +114,7 @@ class LoanServiceTest {
         Employee employee = employee(7L, "이도윤");
         when(loanRepository.findDetailById(14L)).thenReturn(Optional.of(loan));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
+        stubDetailLookups();
         when(gradeRepository.findLatestByCompanyIds(List.of(902L))).thenReturn(List.of(Grade.builder()
                 .company(supplier)
                 .gradeStatus(GradeStatus.WATCH)
@@ -138,8 +150,10 @@ class LoanServiceTest {
 
     @Test
     void detailWithoutGradeReturnsNullGrade() {
-        when(loanRepository.findDetailById(14L)).thenReturn(Optional.of(loan(14L, LoanStatus.EXECUTED)));
+        Loan loan = loan(14L, LoanStatus.EXECUTED);
+        when(loanRepository.findDetailById(14L)).thenReturn(Optional.of(loan));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L, "이도윤")));
+        stubDetailLookups();
         when(gradeRepository.findLatestByCompanyIds(List.of(902L))).thenReturn(List.of());
 
         assertNull(service.getLoan(14L, 7L, "사후관리").gradeStatus());
@@ -167,8 +181,18 @@ class LoanServiceTest {
         verify(logRepository, never()).save(any());
     }
 
+    private void stubListLookups() {
+        when(orderRepository.findAllById(Set.of(1002L))).thenReturn(List.of(order));
+        when(companyRepository.findAllById(Set.of(901L, 902L))).thenReturn(List.of(buyer, supplier));
+    }
+
+    private void stubDetailLookups() {
+        when(orderRepository.findById(1002L)).thenReturn(Optional.of(order));
+        when(companyRepository.findById(902L)).thenReturn(Optional.of(supplier));
+    }
+
     private Loan loan(Long id, LoanStatus status) {
-        Order order = Order.builder()
+        order = Order.builder()
                 .orderNumber("PO-1002")
                 .buyer(buyer)
                 .supplier(supplier)
@@ -180,6 +204,7 @@ class LoanServiceTest {
         ReflectionTestUtils.setField(order, "id", 1002L);
         Account account = Account.builder().bankCode("020").accountCode("1005-402-551200").company(supplier).build();
         CreditInfo creditInfo = CreditInfo.builder().company(supplier).build();
+        ReflectionTestUtils.setField(creditInfo, "id", 31L);
         LimitApplication application = LimitApplication.builder()
                 .supplierCompany(supplier)
                 .buyerCompany(buyer)

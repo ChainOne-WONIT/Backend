@@ -20,6 +20,13 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     long countByStatus(CompanyStatus status);
 
+    /** 기업명에 검색어가 들어간 기업 id. trade DB 조회 대상을 좁힐 때 씁니다. */
+    @Query("""
+            select c.id from Company c
+            where lower(c.companyName) like lower(concat('%', :companyName, '%'))
+            """)
+    List<Long> findIdsByCompanyNameContaining(@Param("companyName") String companyName);
+
     @Query("""
             select new wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse(
                 c.id, c.companyName, c.businessNumber)
@@ -58,10 +65,15 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
                 new wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse(
                     c.id, c.companyName, c.ceoName, c.industry, c.businessNumber, c.establishedOn,
                     c.address, c.phone, c.companyUrl, c.stockCode),
-                (select count(o) from Order o where o.buyer.id = c.id and o.supplier.id = :viewerId),
-                (select count(o) from Order o where o.buyer.id = :viewerId and o.supplier.id = c.id))
+                0L, 0L)
             from Company c where c.id = :companyId and c.status = :status
             """)
-    Optional<PublicCompanyDetailResponse> findPublicDetail(@Param("companyId") Long companyId,
-            @Param("viewerId") Long viewerId, @Param("status") CompanyStatus status);
+    Optional<PublicCompanyDetailResponse> findPublicCompanyDetail(@Param("companyId") Long companyId,
+            @Param("status") CompanyStatus status);
+
+    // The caller fills order counts from the trade repository after this RDS-only lookup.
+    default Optional<PublicCompanyDetailResponse> findPublicDetail(Long companyId, Long viewerId,
+                                                                    CompanyStatus status) {
+        return findPublicCompanyDetail(companyId, status);
+    }
 }

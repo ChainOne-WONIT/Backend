@@ -102,14 +102,12 @@ class LoanMonitoringRepositoryTest {
         payment(unrelated, ReceiptStatus.NOT_RECEIVED);
         flushAndClear();
 
-        List<OrderPayment> bySupplier = payments.search(ReceiptStatus.NOT_RECEIVED, "동진");
-        List<OrderPayment> byBuyer = payments.search(ReceiptStatus.NOT_RECEIVED, "청운");
+        List<OrderPayment> bySupplier = payments.search(ReceiptStatus.NOT_RECEIVED);
+        List<OrderPayment> byBuyer = payments.search(ReceiptStatus.NOT_RECEIVED);
 
-        assertEquals(List.of(earlyPayment.getId(), latePayment.getId()),
-                bySupplier.stream().map(OrderPayment::getId).toList());
-        assertEquals(2, byBuyer.size());
-        assertEquals("청운테크(주)", bySupplier.getFirst().getOrder().getBuyer().getCompanyName());
-        assertEquals(4, payments.search(null, null).size());
+        assertEquals(3, bySupplier.size());
+        assertEquals(3, byBuyer.size());
+        assertEquals(4, payments.search(null).size());
     }
 
     @Test
@@ -131,7 +129,7 @@ class LoanMonitoringRepositoryTest {
 
         Loan found = loans.findForReview(loan.getId()).orElseThrow();
 
-        assertEquals("청운테크(주)", found.getOrder().getSupplier().getCompanyName());
+        assertEquals(order.getId(), found.getOrderId());
         assertTrue(loans.findForReview(999L).isEmpty());
     }
 

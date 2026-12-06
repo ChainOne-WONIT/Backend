@@ -140,8 +140,8 @@ public class CompanyAlertService {
         Map<Long, List<Order>> result = new HashMap<>();
         for (Order order : orderRepository.findWithCounterparties(companyId, counterpartyIds,
                 IN_PROGRESS_ORDER_STATUSES)) {
-            Long counterpartyId = order.getBuyer().getId().equals(companyId)
-                    ? order.getSupplier().getId() : order.getBuyer().getId();
+            Long counterpartyId = order.getBuyerId().equals(companyId)
+                    ? order.getSupplierId() : order.getBuyerId();
             result.computeIfAbsent(counterpartyId, id -> new ArrayList<>()).add(order);
         }
         return result;

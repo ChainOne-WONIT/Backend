@@ -13,11 +13,11 @@ import wonit.chainone.backend.domain.loan.entity.Loan;
 public interface EmployeeLoanQueryRepository extends Repository<Loan, Long> {
     // 기업들이 받은 실행 중(실행·연체) 대출 잔액 합계. [기업 ID, 금액]
     @Query("""
-            select l.order.supplier.id, coalesce(sum(l.loanAmount), 0) from Loan l
-            where l.order.supplier.id in :companyIds
+            select l.creditLimit.limitApplication.supplierCompany.id, coalesce(sum(l.loanAmount), 0) from Loan l
+            where l.creditLimit.limitApplication.supplierCompany.id in :companyIds
               and l.status in (wonit.chainone.backend.domain.loan.enums.LoanStatus.EXECUTED,
                                wonit.chainone.backend.domain.loan.enums.LoanStatus.OVERDUE)
-            group by l.order.supplier.id
+            group by l.creditLimit.limitApplication.supplierCompany.id
             """)
     List<Object[]> sumOutstandingByCompanies(@Param("companyIds") Collection<Long> companyIds);
 }

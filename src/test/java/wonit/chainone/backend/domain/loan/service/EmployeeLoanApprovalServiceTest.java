@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.account.entity.Account;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
@@ -41,6 +43,7 @@ import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +51,8 @@ class EmployeeLoanApprovalServiceTest {
     @Mock LoanRepository loans;
     @Mock LogRepository logs;
     @Mock EmployeeRepository employees;
+    @Mock OrderRepository orders;
+    @Mock CompanyRepository companies;
     @Mock wonit.chainone.backend.domain.loan.repository.EmployeeLoanQueryRepository loanQuery;
 
     EmployeeLoanApprovalService service;
@@ -58,14 +63,16 @@ class EmployeeLoanApprovalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmployeeLoanApprovalService(loans, logs, employees, loanQuery);
+        service = new EmployeeLoanApprovalService(loans, logs, employees, orders, companies, loanQuery);
         reviewer = Employee.builder().employeeNumber("E7").name("이도윤").role(EmployeeRole.REVIEWER).build();
         ReflectionTestUtils.setField(reviewer, "id", 7L);
         supplier = company(3L, "청운테크(주)");
         buyer = company(8L, "대한오토(주)");
         Account account = Account.builder().company(supplier).bankCode("001").accountCode("123").build();
+        CreditInfo creditInfo = CreditInfo.builder().company(supplier).build();
+        ReflectionTestUtils.setField(creditInfo, "id", 1L);
         application = LimitApplication.builder().supplierCompany(supplier).buyerCompany(buyer).account(account)
-                .creditInfo(CreditInfo.builder().company(supplier).build())
+                .creditInfo(creditInfo)
                 .status(LimitApplicationStatus.APPROVED).build();
     }
 
@@ -99,8 +106,8 @@ class EmployeeLoanApprovalServiceTest {
         assertError(LoanApprovalErrorCode.LOAN_NOT_FOUND, () -> service.approve(1L, employeeJwt()));
 
         CreditLimit limit = limit("2200000000", "0", LocalDate.now().plusYears(1));
-        when(loans.findForApproval(14L)).thenReturn(Optional.of(
-                loan(14L, LoanStatus.EXECUTED, "100", limit, LocalDate.of(2027, 1, 5))));
+        Loan processed = loan(14L, LoanStatus.EXECUTED, "100", limit, LocalDate.of(2027, 1, 5));
+        when(loans.findForApproval(14L)).thenReturn(Optional.of(processed));
         assertError(LoanApprovalErrorCode.LOAN_NOT_PENDING, () -> service.approve(14L, employeeJwt()));
         verify(logs, never()).save(any());
     }
@@ -116,8 +123,8 @@ class EmployeeLoanApprovalServiceTest {
         assertEquals(LoanStatus.REQUESTED, big.getStatus());
 
         CreditLimit expired = limit("1000000000", "0", LocalDate.now().minusDays(1));
-        when(loans.findForApproval(15L)).thenReturn(Optional.of(
-                loan(15L, LoanStatus.REQUESTED, "100", expired, LocalDate.of(2027, 1, 5))));
+        Loan expiredLoan = loan(15L, LoanStatus.REQUESTED, "100", expired, LocalDate.of(2027, 1, 5));
+        when(loans.findForApproval(15L)).thenReturn(Optional.of(expiredLoan));
         assertError(LoanApprovalErrorCode.CREDIT_LIMIT_EXPIRED, () -> service.approve(15L, employeeJwt()));
     }
 
@@ -144,6 +151,9 @@ class EmployeeLoanApprovalServiceTest {
     private Loan loan(Long id, LoanStatus status, String amount, CreditLimit limit, LocalDate dueDate) {
         Order order = Order.builder().orderNumber("PO-1").buyer(buyer).supplier(supplier).itemName("도어 트림")
                 .orderAmount(new BigDecimal("700000000")).deliveryDueDate(dueDate).orderStatus("ACCEPTED").build();
+        ReflectionTestUtils.setField(order, "id", id);
+        lenient().when(orders.findById(id)).thenReturn(Optional.of(order));
+        lenient().when(companies.findById(supplier.getId())).thenReturn(Optional.of(supplier));
         Loan loan = Loan.builder().loanAmount(new BigDecimal(amount)).order(order).creditLimit(limit)
                 .status(status).reviewStatus(LoanReviewStatus.PENDING).build();
         ReflectionTestUtils.setField(loan, "id", id);

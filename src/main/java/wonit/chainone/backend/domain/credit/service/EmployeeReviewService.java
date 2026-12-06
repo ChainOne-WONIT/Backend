@@ -50,6 +50,8 @@ import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
+import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @Service
@@ -70,6 +72,8 @@ public class EmployeeReviewService {
     private final LogRepository logRepository;
     private final EmployeeRepository employeeRepository;
     private final CompanyRepository companyRepository;
+    private final CreditInfoRepository creditInfoRepository;
+    private final OrderRepository orderRepository;
     private final BigDecimal guaranteeSupplyTotal;
 
     public EmployeeReviewService(
@@ -83,6 +87,8 @@ public class EmployeeReviewService {
             LogRepository logRepository,
             EmployeeRepository employeeRepository,
             CompanyRepository companyRepository,
+            CreditInfoRepository creditInfoRepository,
+            OrderRepository orderRepository,
             @Value("${GUARANTEE_SUPPLY_TOTAL:}") String guaranteeSupplyTotal
     ) {
         this.applicationRepository = applicationRepository;
@@ -95,6 +101,8 @@ public class EmployeeReviewService {
         this.logRepository = logRepository;
         this.employeeRepository = employeeRepository;
         this.companyRepository = companyRepository;
+        this.creditInfoRepository = creditInfoRepository;
+        this.orderRepository = orderRepository;
         this.guaranteeSupplyTotal = guaranteeSupplyTotal.isBlank() ? null : new BigDecimal(guaranteeSupplyTotal);
     }
 
@@ -301,8 +309,11 @@ public class EmployeeReviewService {
     private ReviewApplicationDetailResponse detail(
             LimitApplication application, Grade grade, List<ApplicationConsent> consents, Log decision,
             String reviewKind) {
-        CreditInfo creditInfo = application.getCreditInfo();
-        Order order = application.getBasisOrder();
+        // 갓 가입한 기업은 신용정보가 없을 수 있다 (점검 항목은 확인 자료 없음으로 보인다)
+        CreditInfo creditInfo = application.getCreditInfoId() == null ? null
+                : creditInfoRepository.findById(application.getCreditInfoId()).orElse(null);
+        Order order = application.getBasisOrderId() == null ? null : orderRepository
+                .findById(application.getBasisOrderId()).orElseThrow(() -> new IllegalStateException("Basis order not found"));
         List<String> chainPath = order == null ? List.of() : chainPath(order);
         List<ReviewApplicationDetailResponse.Check> checks = List.of(
                 new ReviewApplicationDetailResponse.Check("현재 연체",
@@ -360,7 +371,8 @@ public class EmployeeReviewService {
     private List<String> chainPath(Order basisOrder) {
         List<Order> linkedOrders = new ArrayList<>();
         Set<Long> visited = new HashSet<>();
-        for (Order current = basisOrder; current != null; current = current.getParentOrder()) {
+        for (Order current = basisOrder; current != null; current = current.getParentOrder() == null
+                ? null : orderRepository.findById(current.getParentOrder().getId()).orElse(null)) {
             if (!visited.add(current.getId())) {
                 throw new IllegalStateException("Order chain contains a cycle");
             }
@@ -368,9 +380,11 @@ public class EmployeeReviewService {
         }
         Collections.reverse(linkedOrders);
         List<String> companyChain = new ArrayList<>();
-        companyChain.add(linkedOrders.getFirst().getBuyer().getCompanyName());
+        companyChain.add(companyRepository.findById(linkedOrders.getFirst().getBuyerId())
+                .orElseThrow().getCompanyName());
         for (Order order : linkedOrders) {
-            companyChain.add(order.getSupplier().getCompanyName());
+            companyChain.add(companyRepository.findById(order.getSupplierId())
+                    .orElseThrow().getCompanyName());
         }
         return companyChain;
     }

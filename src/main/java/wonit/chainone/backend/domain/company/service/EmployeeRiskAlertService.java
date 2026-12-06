@@ -29,6 +29,7 @@ import wonit.chainone.backend.domain.company.dto.response.RiskAlertResponses.Sta
 import wonit.chainone.backend.domain.company.dto.response.RiskAlertResponses.Weights;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.exception.LoanMonitoringErrorCode;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
@@ -70,6 +71,7 @@ public class EmployeeRiskAlertService {
     private final GradeRepository gradeRepository;
     private final LogRepository logRepository;
     private final EmployeeResolver employeeResolver;
+    private final CompanyRepository companyRepository;
 
     public RiskAlertList alerts(Jwt jwt) {
         employeeResolver.require(jwt);
@@ -200,8 +202,8 @@ public class EmployeeRiskAlertService {
         while (depth < 10) {
             Set<Long> buyers = new HashSet<>();
             for (Order order : orderRepository.findActiveBySuppliers(level)) {
-                if (seen.add(order.getBuyer().getId())) {
-                    buyers.add(order.getBuyer().getId());
+                if (seen.add(order.getBuyerId())) {
+                    buyers.add(order.getBuyerId());
                 }
             }
             if (buyers.isEmpty()) {
@@ -224,24 +226,27 @@ public class EmployeeRiskAlertService {
         Set<Long> level = Set.of(companyId);
         for (int distance = 1; distance <= MAX_DISTANCE && !level.isEmpty(); distance++) {
             List<Order> upward = orderRepository.findActiveBySuppliers(level);
-            Map<Long, Company> buyers = new HashMap<>();
+            Map<Long, String> buyers = new HashMap<>();
             Map<Long, BigDecimal> fromBelow = new HashMap<>();
             Map<Long, Integer> riskFromBelow = new HashMap<>();
             for (Order order : upward) {
-                Long buyerId = order.getBuyer().getId();
+                Long buyerId = order.getBuyerId();
                 if (seen.contains(buyerId)) {
                     continue;
                 }
-                buyers.put(buyerId, order.getBuyer());
+                buyers.put(buyerId, "");
                 fromBelow.merge(buyerId, amount(order), BigDecimal::add);
-                riskFromBelow.merge(buyerId, risks.getOrDefault(order.getSupplier().getId(), 0), Math::max);
+                riskFromBelow.merge(buyerId, risks.getOrDefault(order.getSupplierId(), 0), Math::max);
             }
             if (buyers.isEmpty()) {
                 break;
             }
+            // 발주는 거래 DB에 있어 기업 이름은 RDS에서 따로 읽는다
+            companyRepository.findAllById(buyers.keySet())
+                    .forEach(company -> buyers.put(company.getId(), company.getCompanyName()));
             Map<Long, BigDecimal> purchases = new HashMap<>();
             for (Order order : orderRepository.findActiveByBuyers(buyers.keySet())) {
-                purchases.merge(order.getBuyer().getId(), amount(order), BigDecimal::add);
+                purchases.merge(order.getBuyerId(), amount(order), BigDecimal::add);
             }
             Map<Long, BigDecimal> exposure = new HashMap<>();
             for (Object[] row : loanRepository.sumOutstandingByCompanies(buyers.keySet())) {
@@ -259,7 +264,7 @@ public class EmployeeRiskAlertService {
                 int risk = Math.round(riskFromBelow.getOrDefault(id, 0) * dependency / 100f);
                 risks.put(id, risk);
                 Grade grade = grades.get(id);
-                result.add(new Propagation(id, entry.getValue().getCompanyName(), distance, dependency,
+                result.add(new Propagation(id, entry.getValue(), distance, dependency,
                         exposure.getOrDefault(id, BigDecimal.ZERO), grade == null ? null : grade.getGradeStatus(), risk));
             }
             seen.addAll(buyers.keySet());

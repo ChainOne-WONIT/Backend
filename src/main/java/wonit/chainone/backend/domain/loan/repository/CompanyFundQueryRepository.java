@@ -24,9 +24,8 @@ public interface CompanyFundQueryRepository extends Repository<LimitApplication,
 
     @Query("""
             select l from Loan l
-            join fetch l.order o join fetch o.buyer join fetch o.supplier
-            join fetch l.creditLimit cl join fetch cl.limitApplication
-            where o.supplier.id = :companyId
+            join fetch l.creditLimit cl join fetch cl.limitApplication la
+            where la.supplierCompany.id = :companyId
               and l.reviewStatus <> wonit.chainone.backend.domain.loan.enums.LoanReviewStatus.REJECTED
             order by l.createdAt desc, l.id desc
             """)

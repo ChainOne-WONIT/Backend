@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.repository.LimitApplicationRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
@@ -41,6 +43,7 @@ import wonit.chainone.backend.domain.log.repository.MessageLogRepository;
 import wonit.chainone.backend.domain.message.dto.response.EmployeeMessageResponse;
 import wonit.chainone.backend.domain.message.exception.MessageErrorCode;
 import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +54,8 @@ class EmployeeMessageServiceTest {
     @Mock MessageLogRepository messageLogs;
     @Mock LogRepository logs;
     @Mock CurrentEmployeeProvider currentEmployee;
+    @Mock OrderRepository orders;
+    @Mock CompanyRepository companies;
 
     EmployeeMessageService service;
     Jwt jwt = mock(Jwt.class);
@@ -59,7 +64,8 @@ class EmployeeMessageServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmployeeMessageService(applications, loans, alerts, messageLogs, logs, currentEmployee);
+        service = new EmployeeMessageService(applications, loans, alerts, messageLogs, logs,
+                currentEmployee, orders, companies);
         reviewer = Employee.builder().employeeNumber("E7").name("김하늘").build();
         ReflectionTestUtils.setField(reviewer, "id", 7L);
         lenient().when(currentEmployee.require(jwt)).thenReturn(reviewer);
@@ -156,10 +162,13 @@ class EmployeeMessageServiceTest {
     }
 
     private Loan loan(Long id, LocalDateTime createdAt) {
-        Order order = Order.builder().supplier(dongjin).build();
+        Order order = mock(Order.class);
+        lenient().when(order.getSupplierId()).thenReturn(4L);
+        lenient().when(orders.findById(100L)).thenReturn(Optional.of(order));
+        lenient().when(companies.findById(4L)).thenReturn(Optional.of(dongjin));
         Loan loan = mock(Loan.class);
         lenient().when(loan.getId()).thenReturn(id);
-        lenient().when(loan.getOrder()).thenReturn(order);
+        lenient().when(loan.getOrderId()).thenReturn(100L);
         lenient().when(loan.getCreatedAt()).thenReturn(createdAt);
         return loan;
     }

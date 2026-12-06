@@ -11,6 +11,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +21,6 @@ import wonit.chainone.backend.domain.account.entity.Account;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.company.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
@@ -45,6 +46,7 @@ import wonit.chainone.backend.domain.loan.repository.LoanRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
 import wonit.chainone.backend.domain.order.repository.OrderNetworkRepository;
 import wonit.chainone.backend.domain.order.repository.OrderRepository;
+import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
 /**
@@ -56,6 +58,8 @@ import wonit.chainone.backend.global.exception.GeneralException;
  *
  * <p>생산자금은 받은 발주 어느 것이든 "발주금액의 80%"와 "기업 한도 잔액" 중 작은 금액까지 신청할 수 있다.
  * 한도 잔액 = 승인 한도 − 실행 중(실행·연체)인 대출 합계. 은행 여신 담당이 승인하면 실행된다.</p>
+ *
+ * <p>발주는 거래 DB에 있어 대출·한도 신청은 발주 ID만 들고 있다. 발주와 기업 이름은 ID로 따로 읽는다.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -90,7 +94,8 @@ public class CompanyFundService {
         Context context = context(companyId);
         List<Order> received = orderNetworkRepository.findActiveBySuppliers(List.of(companyId));
         Set<Long> loanOrderIds = new java.util.HashSet<>();
-        context.loans.forEach(loan -> loanOrderIds.add(loan.getOrder().getId()));
+        context.loans.forEach(loan -> loanOrderIds.add(loan.getOrderId()));
+        Map<Long, String> names = companyNames(received.stream().map(Order::getBuyerId).toList());
 
         List<Applicable> applicable = received.stream()
                 .filter(order -> LOAN_OPEN_ORDER_STATUSES.contains(order.getOrderStatus()))
@@ -101,29 +106,31 @@ public class CompanyFundService {
                     String blocked = available == null ? "기업 한도가 아직 승인되지 않았습니다."
                             : available.amount().signum() <= 0 ? "기업 한도를 모두 사용했습니다." : null;
                     return new Applicable(order.getId(), order.getOrderNumber(), order.getItemName(),
-                            order.getBuyer().getCompanyName(), order.getOrderAmount(), order.getOrderStatus(),
+                            names.get(order.getBuyerId()), order.getOrderAmount(), order.getOrderStatus(),
                             available == null ? null : available.amount(), blocked);
                 })
                 .toList();
         Map<Long, LocalDateTime> repaidAt = repaidAt(context.loans);
-        List<FundLoan> loans = context.loans.stream().map(loan -> fundLoan(loan, context, repaidAt)).toList();
+        Map<Long, String> loanNames = companyNames(context.orders.values().stream().map(Order::getBuyerId).toList());
+        List<FundLoan> loans = context.loans.stream().map(loan -> fundLoan(loan, context, repaidAt, loanNames)).toList();
         return new Fund(corpLimit(companyId, context), grade(companyId), applicable, loans);
     }
 
     public OrderLoanStatus orderLoan(Long companyId, Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.ORDER_NOT_FOUND));
-        if (!order.getSupplier().getId().equals(companyId)) {
-            if (!order.getBuyer().getId().equals(companyId)) {
+        if (!order.getSupplierId().equals(companyId)) {
+            if (!order.getBuyerId().equals(companyId)) {
                 throw new GeneralException(CompanyFundErrorCode.ORDER_NOT_FOUND);
             }
             return new OrderLoanStatus(null, null);
         }
         Context context = context(companyId);
         Optional<Loan> loan = context.loans.stream()
-                .filter(item -> item.getOrder().getId().equals(orderId)).findFirst();
+                .filter(item -> item.getOrderId().equals(orderId)).findFirst();
         if (loan.isPresent()) {
-            return new OrderLoanStatus(fundLoan(loan.get(), context, repaidAt(List.of(loan.get()))), null);
+            return new OrderLoanStatus(fundLoan(loan.get(), context, repaidAt(List.of(loan.get())),
+                    companyNames(List.of(order.getBuyerId()))), null);
         }
         Available available = LOAN_OPEN_ORDER_STATUSES.contains(order.getOrderStatus()) ? available(order, context) : null;
         return new OrderLoanStatus(null, available);
@@ -164,9 +171,11 @@ public class CompanyFundService {
         Order basis = orderNetworkRepository.findActiveBySuppliers(List.of(companyId)).stream()
                 .max(Comparator.comparing(Order::getId))
                 .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.NO_RECEIVED_ORDERS));
+        Company buyer = companyRepository.findById(basis.getBuyerId())
+                .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.COMPANY_NOT_FOUND));
         applicationRepository.saveAndFlush(LimitApplication.builder()
                 .supplierCompany(supplier)
-                .buyerCompany(basis.getBuyer())
+                .buyerCompany(buyer)
                 .status(LimitApplicationStatus.SUBMITTED)
                 .account(account)
                 .creditInfo(creditInfo)
@@ -180,11 +189,11 @@ public class CompanyFundService {
     public OrderLoanStatus requestLoan(Long companyId, Long orderId, BigDecimal amount) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.ORDER_NOT_FOUND));
-        if (!order.getSupplier().getId().equals(companyId)) {
+        if (!order.getSupplierId().equals(companyId)) {
             throw new GeneralException(CompanyFundErrorCode.ORDER_NOT_FOUND);
         }
         Context context = context(companyId);
-        boolean hasLoan = context.loans.stream().anyMatch(loan -> loan.getOrder().getId().equals(orderId));
+        boolean hasLoan = context.loans.stream().anyMatch(loan -> loan.getOrderId().equals(orderId));
         if (hasLoan || !LOAN_OPEN_ORDER_STATUSES.contains(order.getOrderStatus())) {
             throw new GeneralException(CompanyFundErrorCode.LOAN_NOT_ELIGIBLE);
         }
@@ -208,8 +217,9 @@ public class CompanyFundService {
     public OrderLoanStatus increaseLoan(Long companyId, Long loanId, BigDecimal amount) {
         Loan loan = loanRepository.findForApproval(loanId)
                 .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.LOAN_NOT_FOUND));
-        Order order = loan.getOrder();
-        if (!order.getSupplier().getId().equals(companyId)) {
+        Order order = orderRepository.findById(loan.getOrderId())
+                .orElseThrow(() -> new GeneralException(CompanyFundErrorCode.LOAN_NOT_FOUND));
+        if (!order.getSupplierId().equals(companyId)) {
             throw new GeneralException(CompanyFundErrorCode.LOAN_NOT_FOUND);
         }
         Context context = context(companyId);
@@ -232,9 +242,14 @@ public class CompanyFundService {
     /**
      * @param current 지금 쓰는 기업 한도 (가장 최근에 승인된 유효한 한도, 없으면 null)
      * @param outstanding 실행 중(실행·연체)인 대출 합계 = 기업 한도 사용액
+     * @param orders 대출의 발주 (발주 ID → 발주, 거래 DB에서 읽음)
      */
     private record Context(List<LimitApplication> applications, Map<Long, CreditLimit> limitsByApplication,
-                           List<Loan> loans, CreditLimit current, BigDecimal outstanding) {
+                           List<Loan> loans, CreditLimit current, BigDecimal outstanding, Map<Long, Order> orders) {
+        Order order(Loan loan) {
+            return orders.get(loan.getOrderId());
+        }
+
         BigDecimal remaining() {
             return current == null ? BigDecimal.ZERO
                     : current.getApprovedAmount().subtract(outstanding).max(BigDecimal.ZERO);
@@ -260,7 +275,10 @@ public class CompanyFundService {
         List<Loan> loans = fundRepository.findLoans(companyId);
         BigDecimal outstanding = loans.stream().filter(loan -> OUTSTANDING.contains(loan.getStatus()))
                 .map(Loan::getLoanAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Context(applications, limits, loans, current, outstanding);
+        Map<Long, Order> orders = loans.isEmpty() ? Map.of()
+                : orderRepository.findAllById(loans.stream().map(Loan::getOrderId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Order::getId, Function.identity()));
+        return new Context(applications, limits, loans, current, outstanding, orders);
     }
 
     private static boolean isActive(CreditLimit limit, LocalDate today) {
@@ -289,13 +307,13 @@ public class CompanyFundService {
         BigDecimal remaining = context.remaining();
         BigDecimal reachable = loan.getStatus() == LoanStatus.EXECUTED
                 ? loan.getLoanAmount().add(remaining) : loan.getLoanAmount().max(remaining);
-        return perOrderCap(loan.getOrder()).min(reachable);
+        return perOrderCap(context.order(loan)).min(reachable);
     }
 
     private static boolean canIncrease(Loan loan, Context context) {
         return loan.getStatus() == LoanStatus.EXECUTED
                 && context.current() != null
-                && INCREASE_OPEN_ORDER_STATUSES.contains(loan.getOrder().getOrderStatus())
+                && INCREASE_OPEN_ORDER_STATUSES.contains(context.order(loan).getOrderStatus())
                 && loan.getLoanAmount().compareTo(maxAmount(loan, context)) < 0;
     }
 
@@ -310,15 +328,27 @@ public class CompanyFundService {
         return result;
     }
 
-    private static FundLoan fundLoan(Loan loan, Context context, Map<Long, LocalDateTime> repaidAt) {
-        Order order = loan.getOrder();
+    private static FundLoan fundLoan(Loan loan, Context context, Map<Long, LocalDateTime> repaidAt,
+                                     Map<Long, String> names) {
+        Order order = context.order(loan);
         LocalDate dueDate = loan.getLoanExpirationDate() != null ? loan.getLoanExpirationDate()
                 : order.getDeliveryDueDate() == null ? null
                 : order.getDeliveryDueDate().plusDays(MATURITY_DAYS_AFTER_DELIVERY);
         return new FundLoan(loan.getId(), loan.getLoanAmount(), loan.getStatus(), loan.getLoanExecutionDate(), dueDate,
                 repaidAt.get(loan.getId()), order.getId(), order.getOrderNumber(), order.getItemName(),
-                order.getBuyer().getCompanyName(), loan.getCreatedAt(), maxAmount(loan, context),
+                names.get(order.getBuyerId()), loan.getCreatedAt(), maxAmount(loan, context),
                 canIncrease(loan, context));
+    }
+
+    /** 기업 ID → 기업명 (발주는 거래 DB에 있어 기업 이름을 따로 읽는다) */
+    private Map<Long, String> companyNames(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        companyRepository.findAllById(ids.stream().distinct().toList())
+                .forEach(company -> names.put(company.getId(), company.getCompanyName()));
+        return names;
     }
 
     /** NONE · REVIEWING · APPROVED · REAPPLYING */

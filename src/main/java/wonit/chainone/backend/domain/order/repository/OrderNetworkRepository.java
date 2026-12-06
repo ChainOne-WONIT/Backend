@@ -13,15 +13,15 @@ import wonit.chainone.backend.domain.order.entity.Order;
  */
 public interface OrderNetworkRepository extends Repository<Order, Long> {
     @Query("""
-            select o from Order o join fetch o.buyer join fetch o.supplier
-            where o.supplier.id in :supplierIds
+            select o from Order o
+            where o.supplierId in :supplierIds
               and (o.orderStatus is null or o.orderStatus not in ('CANCELED', 'REJECTED'))
             """)
     List<Order> findActiveBySuppliers(@Param("supplierIds") Collection<Long> supplierIds);
 
     @Query("""
-            select o from Order o join fetch o.buyer join fetch o.supplier
-            where o.buyer.id in :buyerIds
+            select o from Order o
+            where o.buyerId in :buyerIds
               and (o.orderStatus is null or o.orderStatus not in ('CANCELED', 'REJECTED'))
             """)
     List<Order> findActiveByBuyers(@Param("buyerIds") Collection<Long> buyerIds);

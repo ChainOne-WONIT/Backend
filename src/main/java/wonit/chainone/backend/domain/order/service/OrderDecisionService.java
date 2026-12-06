@@ -15,10 +15,10 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 public class OrderDecisionService {
     private final OrderRepository orderRepository;
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public OrderStatusResponse cancel(Long companyId, Long orderId) {
         Order order = findOrderForUpdate(orderId);
-        if (!companyId.equals(order.getBuyer().getId())) {
+        if (!companyId.equals(order.getBuyerId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         order.cancel();
@@ -26,10 +26,10 @@ public class OrderDecisionService {
         return new OrderStatusResponse(order.getId(), order.getOrderStatus());
     }
 
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public OrderStatusResponse reject(Long companyId, Long orderId) {
         Order order = findOrderForUpdate(orderId);
-        if (!companyId.equals(order.getSupplier().getId())) {
+        if (!companyId.equals(order.getSupplierId())) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
         order.reject();

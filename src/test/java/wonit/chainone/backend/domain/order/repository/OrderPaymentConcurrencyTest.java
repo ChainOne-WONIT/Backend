@@ -39,7 +39,9 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
-@Import({OrderPaymentService.class, OrderDeliveryRepositoryTest.TestClock.class})
+@Import({OrderPaymentService.class, wonit.chainone.backend.domain.loan.service.LoanAutoRepaymentService.class,
+        OrderDeliveryRepositoryTest.TestClock.class,
+        wonit.chainone.backend.TestTradeTransactionConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class OrderPaymentConcurrencyTest {
     @MockitoSpyBean OrderRepository orders;
