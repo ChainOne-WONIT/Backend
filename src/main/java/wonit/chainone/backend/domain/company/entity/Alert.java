@@ -44,5 +44,15 @@ public class Alert extends BaseEntity {
         this.totalScore = totalScore;
         this.reasons = reasons;
     }
+
+    public boolean isActive(LocalDateTime now) {
+        return endAt == null || endAt.isAfter(now);
+    }
+
+    // 이벤트 신호 등을 경보 점수에 반영한다. 점수는 newScore로 바꾸고 사유는 줄을 바꿔 덧붙인다
+    public void applySignal(BigDecimal newScore, String reason) {
+        this.totalScore = newScore;
+        this.reasons = reasons == null || reasons.isBlank() ? reason : reasons + "\n" + reason;
+    }
 }
 
