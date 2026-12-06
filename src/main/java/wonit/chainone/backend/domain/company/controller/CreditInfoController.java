@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
+import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.service.CreditInfoService;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
@@ -39,6 +40,24 @@ public class CreditInfoController {
     ) {
         return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
                 creditInfoService.getCreditInfos(companyName, gradeStatus, flag));
+    }
+
+    @GetMapping("/api/v1/credit-infos/logs")
+    @Operation(summary = "[R0320] 기업 심사 정보 수정 이력",
+            description = "기업 심사 정보 수정 기록을 최근 순으로 조회합니다. 수정 내용은 수정 전후 심사 정보를 비교해 만듭니다. "
+                    + "심사 역할(REVIEWER)만 호출할 수 있습니다.")
+    public ApiResponse<List<CreditInfoLogResponse>> getCreditInfoLogs(
+            @Parameter(description = "기업 이름에 포함된 글자")
+            @RequestParam(required = false) String companyName,
+            @Parameter(description = "수정한 직원 이름")
+            @RequestParam(required = false) String employeeName,
+            @Parameter(description = "수정일 시작 (yyyy-MM-dd, 포함)")
+            @RequestParam(required = false) String from,
+            @Parameter(description = "수정일 끝 (yyyy-MM-dd, 포함)")
+            @RequestParam(required = false) String to
+    ) {
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                creditInfoService.getCreditInfoLogs(companyName, employeeName, from, to));
     }
 
     @PostMapping("/api/v1/companies/{companyId}/credit-infos")

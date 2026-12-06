@@ -1,13 +1,20 @@
 package wonit.chainone.backend.domain.company.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
+import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
@@ -35,7 +42,7 @@ public class CreditInfoService {
     private final EmployeeRepository employeeRepository;
     private final LogRepository logRepository;
 
-    /** 화면의 플래그 검색 조건. DB에 저장하지 않고 목록을 거를 때만 씁니다. */
+    /** 화면의 플래그 검색 조건. DB에 저장하지 않고 검색 조건을 만들 때만 씁니다. */
     private enum CreditInfoFlag {
         DELINQUENCY,
         TAX_ARREARS,
@@ -47,7 +54,10 @@ public class CreditInfoService {
         CreditInfoFlag flagFilter = parseFlag(flag);
         String nameFilter = isBlank(companyName) ? null : companyName.trim();
 
-        List<CreditInfo> creditInfos = creditInfoRepository.findLatestByCompanyName(nameFilter);
+        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(nameFilter, gradeFilter,
+                flagFilter == CreditInfoFlag.DELINQUENCY,
+                flagFilter == CreditInfoFlag.TAX_ARREARS,
+                flagFilter == CreditInfoFlag.BANKRUPTCY);
         if (creditInfos.isEmpty()) {
             return List.of();
         }
@@ -56,8 +66,6 @@ public class CreditInfoService {
         return creditInfos.stream()
                 .map(creditInfo -> CreditInfoResponse.of(creditInfo,
                         latestGrades.get(creditInfo.getCompany().getId())))
-                .filter(response -> gradeFilter == null || gradeFilter == response.gradeStatus())
-                .filter(response -> flagFilter == null || hasFlag(response, flagFilter))
                 .toList();
     }
 
@@ -86,6 +94,72 @@ public class CreditInfoService {
 
         Grade latestGrade = findLatestGrades(List.of(saved)).get(companyId);
         return CreditInfoResponse.of(saved, latestGrade);
+    }
+
+    /**
+     * [R0320] 기업 심사 정보 수정 이력. log의 UPDATE_CREDIT_INFO 기록을 최근 순으로 돌려줍니다.
+     * 수정 내용은 log.target_id(수정으로 생긴 credit_info)와 같은 기업의 직전 credit_info를 비교해 만듭니다.
+     */
+    public List<CreditInfoLogResponse> getCreditInfoLogs(String companyName, String employeeName,
+                                                         String from, String to) {
+        LocalDate fromDate = parseDate(from);
+        LocalDate toDate = parseDate(to);
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new GeneralException(CreditInfoErrorCode.INVALID_LOG_DATE_RANGE);
+        }
+
+        List<Log> logs = logRepository.searchByActionType(
+                LogActionType.UPDATE_CREDIT_INFO,
+                isBlank(companyName) ? null : companyName.trim(),
+                isBlank(employeeName) ? null : employeeName.trim(),
+                fromDate == null ? null : fromDate.atStartOfDay(),
+                toDate == null ? null : toDate.plusDays(1).atStartOfDay());
+        if (logs.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<CreditInfo>> creditInfosByCompany = new HashMap<>();
+        List<Long> companyIds = logs.stream().map(log -> log.getCompany().getId()).distinct().toList();
+        for (CreditInfo creditInfo : creditInfoRepository.findByCompanyIdInOrderByIdAsc(companyIds)) {
+            creditInfosByCompany.computeIfAbsent(creditInfo.getCompany().getId(), id -> new ArrayList<>())
+                    .add(creditInfo);
+        }
+
+        return logs.stream()
+                .map(log -> toLogResponse(log, creditInfosByCompany.getOrDefault(log.getCompany().getId(), List.of())))
+                .toList();
+    }
+
+    private CreditInfoLogResponse toLogResponse(Log log, List<CreditInfo> companyCreditInfos) {
+        // 비교 대상은 수정 직전에 최신이던 줄, 즉 수정으로 생긴 줄 바로 앞에 저장된 같은 기업의 줄이다.
+        CreditInfo after = null;
+        CreditInfo before = null;
+        for (CreditInfo creditInfo : companyCreditInfos) {
+            if (creditInfo.getId().equals(log.getTargetId())) {
+                after = creditInfo;
+                break;
+            }
+            before = creditInfo;
+        }
+        return new CreditInfoLogResponse(
+                log.getId(),
+                log.getCreatedAt(),
+                log.getCompany().getId(),
+                log.getCompany().getCompanyName(),
+                log.getEmployee() == null ? null : log.getEmployee().getName(),
+                CreditInfoChangeFormatter.describe(after == null ? null : before, after),
+                log.getReason());
+    }
+
+    private LocalDate parseDate(String date) {
+        if (isBlank(date)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(date.trim());
+        } catch (DateTimeParseException e) {
+            throw new GeneralException(CreditInfoErrorCode.INVALID_LOG_DATE);
+        }
     }
 
     private CreditInfo nextCreditInfo(Company company, CreditInfo previous, CreditInfoUpdateRequest request) {
@@ -135,20 +209,9 @@ public class CreditInfoService {
         List<Long> companyIds = creditInfos.stream()
                 .map(creditInfo -> creditInfo.getCompany().getId())
                 .toList();
-        Map<Long, Grade> latestGrades = new HashMap<>();
-        // 최신 순으로 정렬되어 있으므로 기업마다 처음 나온 등급이 가장 최근 등급입니다.
-        for (Grade grade : gradeRepository.findByCompanyIdInOrderByCalculatedAtDescIdDesc(companyIds)) {
-            latestGrades.putIfAbsent(grade.getCompany().getId(), grade);
-        }
-        return latestGrades;
-    }
-
-    private boolean hasFlag(CreditInfoResponse response, CreditInfoFlag flag) {
-        return switch (flag) {
-            case DELINQUENCY -> response.hasDelinquency();
-            case TAX_ARREARS -> response.hasTaxArrears();
-            case BANKRUPTCY -> response.hasBankruptcy();
-        };
+        return gradeRepository.findLatestByCompanyIds(companyIds).stream()
+                .collect(Collectors.toMap(grade -> grade.getCompany().getId(), Function.identity(),
+                        (first, second) -> first));
     }
 
     private GradeStatus parseGradeStatus(String gradeStatus) {

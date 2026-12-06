@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -71,6 +72,13 @@ public class SecurityConfig {
         var paymentNotReceived = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/payments/not-received");
         var orderCancellation = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/cancel");
         var orderRejection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/companies/orders/{orderId}/reject");
+        var employeeOperationsEndpoints = new OrRequestMatcher(
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/signups"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/{companyId}/signup"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/employees/companies/{companyId}/approve"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/employees/companies/{companyId}/reject"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/companies/locks"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/employees/logs"));
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, error) -> {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -100,13 +108,17 @@ public class SecurityConfig {
                                 "/api/v1/companies/signup",
                                 "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/credit-infos").hasRole("REVIEWER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/loans", "/api/v1/loans/{loanId}")
+                        .hasAnyRole("REVIEWER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/credit-infos", "/api/v1/credit-infos/logs")
+                                .hasRole("REVIEWER")
                         .requestMatchers(HttpMethod.POST, "/api/v1/companies/{companyId}/credit-infos").hasRole("REVIEWER")
                         .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration,
                                 receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived,
                                 orderCancellation, orderRejection).hasRole("COMPANY")
                         .requestMatchers("/api/v1/employees/review/dashboard").hasAnyRole("ADMIN", "REVIEWER")
                         .requestMatchers("/api/v1/employees/review/**").hasRole("REVIEWER")
+                        .requestMatchers(employeeOperationsEndpoints).hasRole("ADMIN")
                         .requestMatchers("/api/v1/employees/**").hasAnyRole("ADMIN", "REVIEWER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
@@ -122,4 +134,4 @@ public class SecurityConfig {
                         }));
         return http.build();
     }
-}
+}

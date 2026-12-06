@@ -48,4 +48,3 @@ public class CompanyEvent extends BaseEntity {
         this.occurredOn = occurredOn;
     }
 }
-

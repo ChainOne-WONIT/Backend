@@ -15,9 +15,9 @@ public record CreditInfoResponse(
         Integer businessYears,
         BigDecimal revenue,
         BigDecimal debtRatio,
-        boolean hasDelinquency,
-        boolean hasTaxArrears,
-        boolean hasBankruptcy
+        Boolean hasDelinquency,
+        Boolean hasTaxArrears,
+        Boolean hasBankruptcy
 ) {
     private static final BigDecimal PERCENT = BigDecimal.valueOf(100);
 
@@ -31,21 +31,34 @@ public record CreditInfoResponse(
                 creditInfo.getBusinessYears(),
                 creditInfo.getRevenue(),
                 debtRatio(creditInfo.getTotalLiabilities(), creditInfo.getTotalEquity()),
-                isTrue(creditInfo.getHasDelinquency()),
-                isTrue(creditInfo.getHasTaxArrears()),
-                isTrue(creditInfo.getHasBankruptcy()) || isTrue(creditInfo.getHasRehabilitation())
+                creditInfo.getHasDelinquency(),
+                creditInfo.getHasTaxArrears(),
+                bankruptcyOrRehabilitation(creditInfo.getHasBankruptcy(), creditInfo.getHasRehabilitation())
         );
     }
 
-    /** 부채비율(%) = 부채총계 ÷ 자본총계 × 100. 값이 없거나 자본총계가 0이면 null입니다. */
-    private static BigDecimal debtRatio(BigDecimal totalLiabilities, BigDecimal totalEquity) {
-        if (totalLiabilities == null || totalEquity == null || totalEquity.signum() == 0) {
+    /**
+     * 부채비율(%) = 부채총계 ÷ 자본총계 × 100.
+     * 값이 없거나 자본총계가 0 이하(완전자본잠식)이면 비율이 의미가 없으므로 null입니다.
+     */
+    public static BigDecimal debtRatio(BigDecimal totalLiabilities, BigDecimal totalEquity) {
+        if (totalLiabilities == null || totalEquity == null || totalEquity.signum() <= 0) {
             return null;
         }
         return totalLiabilities.multiply(PERCENT).divide(totalEquity, 2, RoundingMode.HALF_UP);
     }
 
-    private static boolean isTrue(Boolean value) {
-        return Boolean.TRUE.equals(value);
+    /**
+     * 부도와 회생 이력을 하나로 합칩니다. 하나라도 있으면 true, 둘 다 없으면 false,
+     * 그 밖에 확인되지 않은 값(null)이 섞여 있으면 null(미확인)입니다.
+     */
+    private static Boolean bankruptcyOrRehabilitation(Boolean hasBankruptcy, Boolean hasRehabilitation) {
+        if (Boolean.TRUE.equals(hasBankruptcy) || Boolean.TRUE.equals(hasRehabilitation)) {
+            return true;
+        }
+        if (Boolean.FALSE.equals(hasBankruptcy) && Boolean.FALSE.equals(hasRehabilitation)) {
+            return false;
+        }
+        return null;
     }
 }
