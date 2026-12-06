@@ -74,7 +74,7 @@ class EmployeeOperationsIntegrationTest {
         jdbcClient.sql("insert into employee values (1, '운영자', 'ADMIN'), (2, '심사자', 'REVIEWER')").update();
         jdbcClient.sql("""
                 insert into company
-                  (company_id, business_no, login_id, company_name, ceo_name, industry, created_at,
+                  (id, business_number, login_id, company_name, ceo_name, industry, created_at,
                    status, login_fail_count, locked, address)
                 values
                   (12, '1234567890', 'alpha_company', 'Alpha% 계정', '대표', '제조', '2026-11-25 10:00:00',
@@ -82,11 +82,11 @@ class EmployeeOperationsIntegrationTest {
                   (19, '9876543210', 'alpha_pending', 'Alpha 일반', '대표', '제조', '2026-11-26 10:00:00',
                    'PENDING', null, null, '안산')
                 """).update();
-        jdbcClient.sql("insert into term values (30, '금융 약관', true), (31, '이전 약관', false)").update();
+        jdbcClient.sql("insert into term values (30, '금융 약관', true, null), (31, '이전 약관', false, null)").update();
         jdbcClient.sql("insert into company_term values (1, 12, 30, true), (2, 12, 31, false)").update();
         jdbcClient.sql("""
                 insert into log
-                  (log_id, created_at, action_type, outcome, reason, target_id, company_id, employee_id)
+                  (id, created_at, action_type, outcome, reason, target_id, company_id, employee_id)
                 values
                   (55, '2026-11-27 10:00:00', 'APPROVE', 'SUCCESS', null, 12, 12, 1),
                   (56, '2026-11-28 10:00:00', 'VIEW_EVALUATION', 'SUCCESS', '승인 심사', 131, 12, 2)
@@ -144,7 +144,7 @@ class EmployeeOperationsIntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SIGNUP_STATUS_CONFLICT"));
         mvc.perform(post("/api/v1/employees/companies/99/approve").header("Authorization", admin()))
                 .andExpect(status().isNotFound());
-        assertThat(jdbcClient.sql("select status from company where company_id = 19").query(String.class).single())
+        assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isEqualTo("APPROVED");
         assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
     }
@@ -168,7 +168,7 @@ class EmployeeOperationsIntegrationTest {
             assertThat(List.of(approval.get(10, TimeUnit.SECONDS), rejection.get(10, TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder(200, 409);
         }
-        assertThat(jdbcClient.sql("select status from company where company_id = 19").query(String.class).single())
+        assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isIn("APPROVED", "REJECTED");
         assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
     }
@@ -185,7 +185,7 @@ class EmployeeOperationsIntegrationTest {
                 .andExpect(jsonPath("$.result.decidedAt").value((Object) null))
                 .andExpect(jsonPath("$.result.decidedBy").value((Object) null))
                 .andExpect(jsonPath("$.result.rejectReason").value((Object) null));
-        assertThat(jdbcClient.sql("select status from company where company_id = 19").query(String.class).single())
+        assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isEqualTo("REJECTED");
         assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
     }
@@ -226,7 +226,7 @@ class EmployeeOperationsIntegrationTest {
     @Test
     void limitsOperationsLogResultsAndFiltersToTheThreeErdActions() throws Exception {
         jdbcClient.sql("""
-                insert into log (log_id, created_at, action_type, outcome, target_id, company_id, employee_id)
+                insert into log (id, created_at, action_type, outcome, target_id, company_id, employee_id)
                 values
                   (57, '2026-11-29 10:00:00', 'REJECT', 'SUCCESS', 12, 12, 1),
                   (58, '2026-11-30 10:00:00', 'NOTICE', 'SUCCESS', 12, 12, 1),
@@ -322,24 +322,24 @@ class EmployeeOperationsIntegrationTest {
             var jdbc = new JdbcTemplate(dataSource);
             jdbc.execute("""
                     create table company (
-                        company_id bigint primary key, business_no varchar(20), login_id varchar(60),
+                        id bigint primary key, business_number varchar(20), login_id varchar(60),
                         company_name varchar(100), ceo_name varchar(60), industry varchar(60), created_at timestamp,
                         status varchar(20), login_fail_count integer, locked boolean, address varchar(255)
                     )
                     """);
-            jdbc.execute("create table employee (employee_id bigint primary key, name varchar(60), role varchar(20))");
+            jdbc.execute("create table employee (id bigint primary key, name varchar(60), role varchar(20))");
             jdbc.execute("""
                     create table log (
-                        log_id bigint primary key, created_at timestamp, action_type varchar(30),
+                        id bigint primary key, created_at timestamp, action_type varchar(30),
                         outcome varchar(30), reason varchar(255), target_id bigint, request_id varchar(80),
-                        company_id bigint references company(company_id), employee_id bigint references employee(employee_id)
+                        company_id bigint references company(id), employee_id bigint references employee(id)
                     )
                     """);
-            jdbc.execute("create table term (term_id bigint primary key, term_title varchar(100), is_active boolean)");
+            jdbc.execute("create table term (id bigint primary key, term_title varchar(100), is_active boolean, is_required boolean)");
             jdbc.execute("""
                     create table company_term (
-                        company_term_id bigint primary key, company_id bigint references company(company_id),
-                        term_id2 bigint references term(term_id), is_agreed boolean
+                        id bigint primary key, company_id bigint references company(id),
+                        term_id bigint references term(id), is_agreed boolean
                     )
                     """);
             return dataSource;

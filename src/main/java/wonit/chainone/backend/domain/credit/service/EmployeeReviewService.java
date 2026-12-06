@@ -138,7 +138,7 @@ public class EmployeeReviewService {
         Map<Long, Grade> pendingGrades = latestAnyGrades(
                 pending.stream().map(a -> a.getSupplierCompany().getId()).toList());
         List<ReviewDashboardApplicationSummary> pendingItems = pending.stream()
-                .map(a -> dashboardSummary(a, pendingGrades)).toList();
+                .map(a -> dashboardSummary(a, pendingGrades, firstApproved(pending))).toList();
 
         List<Alert> activeAlerts = alertRepository.findActivePreview(now, PageRequest.of(0, 3));
         List<Long> riskCompanyIds = activeAlerts.stream().map(a -> a.getCompany().getId()).toList();
@@ -186,7 +186,7 @@ public class EmployeeReviewService {
                     .forEach(limit -> limits.put(limit.getLimitApplication().getId(), limit));
         }
         return new ReviewApplicationPageResponse(
-                result.getContent().stream().map(a -> summary(a, grades, limits)).toList(),
+                result.getContent().stream().map(a -> summary(a, grades, limits, firstApproved(result.getContent()))).toList(),
                 result.getTotalElements(), result.getNumber(), result.getSize(), result.getTotalPages());
     }
 
@@ -210,7 +210,7 @@ public class EmployeeReviewService {
         List<ApplicationConsent> consents = consentRepository.findByApplicationIdWithTerm(applicationId);
         Log decision = logRepository.findDecisions(applicationId, PageRequest.of(0, 1))
                 .stream().findFirst().orElse(null);
-        return detail(application, grade, consents, decision);
+        return detail(application, grade, consents, decision, reviewKind(application, firstApproved(List.of(application))));
     }
 
     private Employee requireEmployee(Jwt jwt) {
@@ -257,18 +257,38 @@ public class EmployeeReviewService {
                         (first, ignored) -> first));
     }
 
+    /** 업체 ID → 그 업체가 처음 최종 승인받은 신청 ID */
+    private Map<Long, Long> firstApproved(List<LimitApplication> applications) {
+        List<Long> supplierIds = applications.stream().map(a -> a.getSupplierCompany().getId()).distinct().toList();
+        if (supplierIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> result = new HashMap<>();
+        for (Object[] row : applicationRepository.findFirstApprovedIds(supplierIds)) {
+            result.put((Long) row[0], (Long) row[1]);
+        }
+        return result;
+    }
+
+    /** 이미 최종 승인을 받은 업체가 그 뒤에 낸 신청이면 재심사(RE), 아니면 신규 심사(NEW) */
+    private String reviewKind(LimitApplication application, Map<Long, Long> firstApproved) {
+        Long approvedId = firstApproved.get(application.getSupplierCompany().getId());
+        return approvedId != null && application.getId() > approvedId ? "RE" : "NEW";
+    }
+
     private ReviewDashboardApplicationSummary dashboardSummary(
-            LimitApplication application, Map<Long, Grade> grades) {
+            LimitApplication application, Map<Long, Grade> grades, Map<Long, Long> firstApproved) {
         Grade grade = grades.get(application.getSupplierCompany().getId());
         return new ReviewDashboardApplicationSummary(
                 application.getId(), application.getApplicationNumber(),
                 application.getSupplierCompany().getId(), application.getSupplierCompany().getCompanyName(),
                 application.getBuyerCompany().getCompanyName(), application.getCreatedAt(),
-                grade == null ? null : grade.getGradeStatus(), application.getStatus());
+                grade == null ? null : grade.getGradeStatus(), application.getStatus(),
+                reviewKind(application, firstApproved));
     }
 
     private ReviewApplicationSummary summary(LimitApplication application, Map<Long, Grade> grades,
-                                             Map<Long, CreditLimit> limits) {
+                                             Map<Long, CreditLimit> limits, Map<Long, Long> firstApproved) {
         Grade grade = grades.get(application.getSupplierCompany().getId());
         CreditLimit limit = limits.get(application.getId());
         return new ReviewApplicationSummary(
@@ -282,22 +302,29 @@ public class EmployeeReviewService {
                         ? limit.getEndDate() : null,
                 application.getStatus() == LimitApplicationStatus.BANK_REJECTED
                         || application.getStatus() == LimitApplicationStatus.GUARANTEE_REJECTED
-                        ? application.getExcludeReason() : null);
+                        ? application.getExcludeReason() : null,
+                reviewKind(application, firstApproved));
     }
 
     private ReviewApplicationDetailResponse detail(
-            LimitApplication application, Grade grade, List<ApplicationConsent> consents, Log decision) {
-        CreditInfo creditInfo = creditInfoRepository.findById(application.getCreditInfoId())
-                .orElseThrow(() -> new IllegalStateException("Credit info not found"));
+            LimitApplication application, Grade grade, List<ApplicationConsent> consents, Log decision,
+            String reviewKind) {
+        // 갓 가입한 기업은 신용정보가 없을 수 있다 (점검 항목은 확인 자료 없음으로 보인다)
+        CreditInfo creditInfo = application.getCreditInfoId() == null ? null
+                : creditInfoRepository.findById(application.getCreditInfoId()).orElse(null);
         Order order = application.getBasisOrderId() == null ? null : orderRepository
                 .findById(application.getBasisOrderId()).orElseThrow(() -> new IllegalStateException("Basis order not found"));
         List<String> chainPath = order == null ? List.of() : chainPath(order);
         List<ReviewApplicationDetailResponse.Check> checks = List.of(
-                new ReviewApplicationDetailResponse.Check("현재 연체", clear(creditInfo.getHasDelinquency()), "신용정보원"),
-                new ReviewApplicationDetailResponse.Check("세금 체납", clear(creditInfo.getHasTaxArrears()), "국세청"),
+                new ReviewApplicationDetailResponse.Check("현재 연체",
+                        creditInfo == null ? null : clear(creditInfo.getHasDelinquency()), "신용정보원"),
+                new ReviewApplicationDetailResponse.Check("세금 체납",
+                        creditInfo == null ? null : clear(creditInfo.getHasTaxArrears()), "국세청"),
                 new ReviewApplicationDetailResponse.Check("휴·폐업", null, "국세청"),
                 new ReviewApplicationDetailResponse.Check("부도·회생 이력",
-                        clearEither(creditInfo.getHasBankruptcy(), creditInfo.getHasRehabilitation()), "법원 공고"),
+                        creditInfo == null ? null
+                                : clearEither(creditInfo.getHasBankruptcy(), creditInfo.getHasRehabilitation()),
+                        "법원 공고"),
                 new ReviewApplicationDetailResponse.Check("수락된 발주",
                         acceptedOrder(order), "발주 상태"));
         LocalDateTime agreedAt = consents.stream().map(ApplicationConsent::getAgreedAt)
@@ -318,7 +345,8 @@ public class EmployeeReviewService {
                 chainPath.isEmpty() ? null : (chainPath.size() - 1) + "차", chainPath,
                 application.getSystemResult(), application.getReviewResult(),
                 decision == null ? null : new ReviewApplicationDetailResponse.DecisionInfo(
-                        decision.getReason(), decision.getEmployee().getId(), decision.getCreatedAt()));
+                        decision.getReason(), decision.getEmployee().getId(), decision.getCreatedAt()),
+                reviewKind);
     }
 
     private Boolean clear(Boolean negativeFlag) {

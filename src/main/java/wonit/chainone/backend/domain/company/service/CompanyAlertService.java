@@ -158,7 +158,7 @@ public class CompanyAlertService {
     }
 
     /** 720000000 → "7억 2,000만 원" */
-    static String formatWon(BigDecimal amount) {
+    public static String formatWon(BigDecimal amount) {
         long won = amount.setScale(0, RoundingMode.DOWN).longValueExact();
         long eok = won / 100_000_000L;
         long man = won % 100_000_000L / 10_000L;

@@ -76,6 +76,15 @@ public interface LimitApplicationRepository extends JpaRepository<LimitApplicati
             """)
     Optional<LimitApplication> findDetailById(@Param("id") Long id);
 
+    /** 업체별로 처음 최종 승인(APPROVED)된 신청 ID. 그 뒤에 들어온 신청은 재심사로 본다 [supplierId, minId] */
+    @Query("""
+            select a.supplierCompany.id, min(a.id) from LimitApplication a
+            where a.status = wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus.APPROVED
+              and a.supplierCompany.id in :supplierIds
+            group by a.supplierCompany.id
+            """)
+    List<Object[]> findFirstApprovedIds(@Param("supplierIds") Collection<Long> supplierIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from LimitApplication a join fetch a.supplierCompany where a.id = :id")
     Optional<LimitApplication> findForGuarantee(@Param("id") Long id);

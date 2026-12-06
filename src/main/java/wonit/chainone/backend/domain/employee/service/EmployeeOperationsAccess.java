@@ -28,7 +28,7 @@ public class EmployeeOperationsAccess {
         } catch (NumberFormatException exception) {
             throw new GeneralException(AuthErrorCode.TOKEN_INVALID);
         }
-        var role = jdbcClient.sql("select role from employee where employee_id = :employeeId")
+        var role = jdbcClient.sql("select role from employee where id = :employeeId")
                 .param("employeeId", employeeId)
                 .query(String.class)
                 .optional();

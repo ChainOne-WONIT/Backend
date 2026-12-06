@@ -20,11 +20,11 @@ public class EmployeeCompanyOperationsRepository {
     public List<SignupApplicationSummaryResponse> findSignupApplications(
             List<CompanyStatus> statuses, String companyName) {
         return jdbcClient.sql("""
-                select company_id, company_name, login_id, business_no, ceo_name, industry, created_at, status
+                select id as company_id, company_name, login_id, business_number as business_no, ceo_name, industry, created_at, status
                 from company
                 where status in (:statuses)
                   and (:companyName = '' or locate(lower(:companyName), lower(company_name)) > 0)
-                order by created_at desc, company_id desc
+                order by created_at desc, id desc
                 """)
                 .param("statuses", statuses.stream().map(CompanyStatus::name).toList())
                 .param("companyName", companyName)
@@ -38,14 +38,14 @@ public class EmployeeCompanyOperationsRepository {
 
     public Optional<SignupCompany> findSignupCompany(long companyId) {
         return jdbcClient.sql("""
-                select c.created_at, c.status, c.company_name, c.business_no, c.ceo_name, c.industry, c.address, c.login_id,
+                select c.created_at, c.status, c.company_name, c.business_number as business_no, c.ceo_name, c.industry, c.address, c.login_id,
                        exists (select 1 from company other
-                               where other.company_id <> c.company_id
-                                 and replace(other.business_no, '-', '') = replace(c.business_no, '-', '')) as duplicate_number,
+                               where other.id <> c.id
+                                 and replace(other.business_number, '-', '') = replace(c.business_number, '-', '')) as duplicate_number,
                        exists (select 1 from company other
-                               where other.company_id <> c.company_id and other.login_id = c.login_id) as duplicate_login
+                               where other.id <> c.id and other.login_id = c.login_id) as duplicate_login
                 from company c
-                where c.company_id = :companyId
+                where c.id = :companyId
                 """)
                 .param("companyId", companyId)
                 .query((row, rowNum) -> new SignupCompany(row.getObject("created_at", LocalDateTime.class),
@@ -58,15 +58,16 @@ public class EmployeeCompanyOperationsRepository {
 
     public List<TermConsent> findSignupTerms(long companyId) {
         return jdbcClient.sql("""
-                select t.term_id, t.term_title, ct.is_agreed
+                select t.id as term_id, t.term_title, t.is_required, ct.is_agreed
                 from term t
-                left join company_term ct on ct.term_id2 = t.term_id and ct.company_id = :companyId
-                where t.is_active = true or ct.term_id2 is not null
-                order by t.term_id
+                left join company_term ct on ct.term_id = t.id and ct.company_id = :companyId
+                where t.is_active = true or ct.term_id is not null
+                order by t.id
                 """)
                 .param("companyId", companyId)
                 .query((row, rowNum) -> new TermConsent(
-                        row.getLong("term_id"), row.getString("term_title"), null, row.getObject("is_agreed", Boolean.class)))
+                        row.getLong("term_id"), row.getString("term_title"), row.getObject("is_required", Boolean.class),
+                        row.getObject("is_agreed", Boolean.class)))
                 .list();
     }
 
@@ -74,7 +75,7 @@ public class EmployeeCompanyOperationsRepository {
         return jdbcClient.sql("""
                 update company
                 set status = :status
-                where company_id = :companyId and status = 'PENDING'
+                where id = :companyId and status = 'PENDING'
                 """)
                 .param("status", status.name())
                 .param("companyId", companyId)
@@ -82,7 +83,7 @@ public class EmployeeCompanyOperationsRepository {
     }
 
     public boolean exists(long companyId) {
-        return jdbcClient.sql("select company_id from company where company_id = :companyId")
+        return jdbcClient.sql("select id from company where id = :companyId")
                 .param("companyId", companyId)
                 .query(Long.class)
                 .optional()
@@ -91,15 +92,15 @@ public class EmployeeCompanyOperationsRepository {
 
     public List<CompanyAccountResponse> findCompanyAccounts(String query, String numberQuery, boolean lockedOnly) {
         return jdbcClient.sql("""
-                select company_id, login_id, business_no, company_name, status, login_fail_count, locked
+                select id as company_id, login_id, business_number as business_no, company_name, status, coalesce(login_fail_count, 0) as login_fail_count, coalesce(locked, false) as locked
                 from company
-                where (:lockedOnly = false or locked = true)
+                where (:lockedOnly = false or coalesce(locked, false) = true)
                   and (:query = ''
                        or locate(lower(:query), lower(company_name)) > 0
                        or locate(lower(:query), lower(login_id)) > 0
-                       or locate(:query, business_no) > 0
-                       or (:numberQuery <> '' and locate(:numberQuery, replace(business_no, '-', '')) > 0))
-                order by company_id desc
+                       or locate(:query, business_number) > 0
+                       or (:numberQuery <> '' and locate(:numberQuery, replace(business_number, '-', '')) > 0))
+                order by id desc
                 """)
                 .param("query", query)
                 .param("numberQuery", numberQuery)

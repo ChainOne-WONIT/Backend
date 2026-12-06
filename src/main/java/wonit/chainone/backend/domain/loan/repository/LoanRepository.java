@@ -16,6 +16,8 @@ import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 public interface LoanRepository extends JpaRepository<Loan, Long> {
     boolean existsByOrderIdAndStatusNot(Long orderId, LoanStatus status);
 
+    List<Loan> findByOrderIdAndStatusIn(Long orderId, Collection<LoanStatus> statuses);
+
     long countByReviewStatus(LoanReviewStatus reviewStatus);
 
     long countByStatus(LoanStatus status);

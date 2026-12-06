@@ -77,7 +77,8 @@ public class OrderQueryService {
                 summary.counterpartyName(), summary.amount(), summary.dueDate(), summary.status(), summary.todo(),
                 buyer, supplier, order.getQuantity(), order.getDeliveryLocation(), order.getExpectedPaymentDate(),
                 delivery == null ? null : delivery.getDeliveryDate(), deliveredAt, receivedAt, paidAt,
-                order.getFullyPaidAt(), List.copyOf(history));
+                order.getFullyPaidAt(), List.copyOf(history),
+                payment == null || payment.getReceiptStatus() == null ? null : payment.getReceiptStatus().name());
     }
 
     private OrderSummaryResponse summarize(Order order, Long companyId) {

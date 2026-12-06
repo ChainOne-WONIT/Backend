@@ -9,8 +9,7 @@ import wonit.chainone.backend.domain.order.dto.response.PaymentRegistrationRespo
 import wonit.chainone.backend.domain.order.dto.response.PaymentConfirmationResponse;
 import wonit.chainone.backend.domain.order.dto.response.PaymentNotReceivedResponse;
 import wonit.chainone.backend.domain.order.entity.Order;
-import wonit.chainone.backend.domain.loan.repository.LoanRepository;
-import wonit.chainone.backend.domain.loan.enums.LoanStatus;
+import wonit.chainone.backend.domain.loan.service.LoanAutoRepaymentService;
 import wonit.chainone.backend.domain.order.entity.OrderPayment;
 import wonit.chainone.backend.domain.order.enums.ReceiptStatus;
 import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
@@ -24,7 +23,7 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 public class OrderPaymentService {
     private final OrderRepository orderRepository;
     private final OrderPaymentRepository orderPaymentRepository;
-    private final LoanRepository loanRepository;
+    private final LoanAutoRepaymentService loanAutoRepaymentService;
     private final Clock clock;
 
     @Transactional(transactionManager = "tradeTransactionManager")
@@ -52,16 +51,16 @@ public class OrderPaymentService {
     public PaymentConfirmationResponse confirmPayment(Long companyId, Long orderId) {
         Order order = findPaidOrderForSupplier(companyId, orderId);
         OrderPayment payment = findPayment(order);
-        if (loanRepository.existsByOrderIdAndStatusNot(orderId, LoanStatus.REPAID)) {
-            throw new GeneralException(OrderErrorCode.LOAN_REPAYMENT_NOT_READY);
-        }
         LocalDateTime now = LocalDateTime.now(clock);
         payment.confirmReceipt(now);
         order.completePayment(now);
         orderRepository.flush();
+        // 들어온 대금으로 이 발주의 생산자금을 갚는다 (대출은 RDS라 따로 처리)
+        PaymentConfirmationResponse.RepaidLoan repaid = loanAutoRepaymentService.repay(payment, now);
         return new PaymentConfirmationResponse(orderId, order.getOrderStatus(), payment.getReceiptStatus(),
-                payment.getReceivedAt(), null);
+                payment.getReceivedAt(), repaid);
     }
+
 
     @Transactional(transactionManager = "tradeTransactionManager")
     public PaymentNotReceivedResponse reportNotReceived(Long companyId, Long orderId) {

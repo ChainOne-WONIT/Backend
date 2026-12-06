@@ -126,7 +126,7 @@ class EmployeeReviewControllerTest {
         when(reviewService.viewApplication(eq(31L), any(ReviewViewRequest.class), any(Jwt.class)))
                 .thenReturn(new ReviewApplicationDetailResponse(31L, "신청기업", "발주기업", null,
                         LimitApplicationStatus.REVIEWING, null, 0, null, List.of(),
-                        null, null, null, List.of(), null, null, null));
+                        null, null, null, List.of(), null, null, null, "NEW"));
 
         mockMvc.perform(post("/api/v1/employees/review/applications/31/view")
                         .header("Authorization", bearer("EMPLOYEE", "REVIEWER"))

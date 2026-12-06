@@ -57,6 +57,7 @@ class EmployeeLoanMonitoringControllerTest {
     @MockitoBean PaymentDelayService paymentDelayService;
     @MockitoBean AlertActionService alertActionService;
     @MockitoBean EmployeeLoanRejectService loanRejectService;
+    @MockitoBean wonit.chainone.backend.domain.company.service.EmployeeRiskAlertService riskAlertService;
 
     @Test
     void reviewerCanListEvents() throws Exception {

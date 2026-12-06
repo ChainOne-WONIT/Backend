@@ -39,6 +39,7 @@ class EmployeeLoanApprovalControllerTest {
     @Autowired MockMvc mockMvc;
     @Autowired JwtEncoder jwtEncoder;
     @MockitoBean EmployeeLoanApprovalService approvalService;
+    @MockitoBean wonit.chainone.backend.domain.loan.service.EmployeeLoanHoldService holdService;
 
     @Test
     void reviewerCanApproveLoan() throws Exception {

@@ -34,17 +34,17 @@ public class EmployeeOperationsService {
         }
         String targetLabel = "trim(concat_ws(' ', l.target_id, c.company_name))";
         String sql = """
-                select l.log_id, l.created_at, e.name, e.role, l.action_type, l.outcome, l.reason, %s as target_label
+                select l.id as log_id, l.created_at, e.name, e.role, l.action_type, l.outcome, l.reason, %s as target_label
                 from log l
-                join employee e on e.employee_id = l.employee_id
-                left join company c on c.company_id = l.company_id
+                join employee e on e.id = l.employee_id
+                left join company c on c.id = l.company_id
                 where locate(lower(:employeeName), lower(coalesce(e.name, ''))) > 0
                   and locate(lower(:target), lower(%s)) > 0
                   and l.action_type in (:actionTypes)
                 """.formatted(targetLabel, targetLabel);
         if (from != null) sql += " and l.created_at >= :start";
         if (to != null) sql += " and l.created_at < :end";
-        sql += " order by l.created_at desc, l.log_id desc";
+        sql += " order by l.created_at desc, l.id desc";
         if (size != null) sql += " limit :size";
 
         var query = jdbcClient.sql(sql)

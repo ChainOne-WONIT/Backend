@@ -24,7 +24,9 @@ public record ReviewApplicationDetailResponse(
         List<String> chainPath,
         ReviewResult systemResult,
         ReviewResult reviewResult,
-        DecisionInfo decision
+        DecisionInfo decision,
+        /** NEW 신규 심사 · RE 재심사 */
+        String reviewKind
 ) {
     public record AccountInfo(String bankCode, String accountCode) { }
     public record Check(String label, Boolean ok, String source) { }

@@ -12,5 +12,7 @@ public record ReviewDashboardApplicationSummary(
         String buyerCompanyName,
         LocalDateTime appliedAt,
         GradeStatus gradeStatus,
-        LimitApplicationStatus status
+        LimitApplicationStatus status,
+        /** NEW 신규 심사 · RE 재심사 */
+        String reviewKind
 ) { }
