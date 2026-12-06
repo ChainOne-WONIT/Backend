@@ -26,3 +26,20 @@ SELECT 'credit_info' AS tbl, COUNT(*) AS rows_count FROM credit_info
 UNION ALL SELECT 'orders', COUNT(*) FROM orders
 UNION ALL SELECT 'deliveries', COUNT(*) FROM deliveries
 UNION ALL SELECT 'order_payments', COUNT(*) FROM order_payments;
+
+-- Primary-key columns must match the backend @Id mappings:
+-- credit_info.credit_info_id, orders.order_id, deliveries.delivery_id,
+-- order_payments.order_payments_id. Any other name or a missing row blocks deployment.
+SELECT k.table_name, k.column_name,
+       CASE CONCAT(k.table_name, '.', k.column_name)
+           WHEN 'credit_info.credit_info_id' THEN 'OK'
+           WHEN 'orders.order_id' THEN 'OK'
+           WHEN 'deliveries.delivery_id' THEN 'OK'
+           WHEN 'order_payments.order_payments_id' THEN 'OK'
+           ELSE 'MISMATCH'
+       END AS mapping_check
+FROM information_schema.key_column_usage k
+WHERE k.table_schema = DATABASE()
+  AND k.table_name IN ('credit_info', 'orders', 'deliveries', 'order_payments')
+  AND k.constraint_name = 'PRIMARY'
+ORDER BY k.table_name;

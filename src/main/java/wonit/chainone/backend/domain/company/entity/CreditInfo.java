@@ -2,7 +2,6 @@ package wonit.chainone.backend.domain.company.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -82,7 +81,6 @@ public class CreditInfo extends BaseEntity {
     @Builder
     public CreditInfo(
             Company company,
-            LocalDate baseDate,
             Boolean hasDelinquency,
             Boolean hasTaxArrears,
             Boolean hasRehabilitation,

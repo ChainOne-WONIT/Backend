@@ -11,9 +11,14 @@ The RDS foreign-key migration and dual-DB deployment are separate later stages.
   statements returned `Query OK`. Post-creation verification found all four
   tables, expected columns, three intra-trade foreign keys, no company foreign
   key, and zero rows in every new table.
-- Latest `main` reads `credit_info.base_date`, which is absent from the copied
-  table. Its current primary-key mappings also differ from the trade schema;
-  align the backend model before deployment.
+- `main` no longer uses `credit_info.base_date` (removed in #12/#18), so the
+  copied table needs no extra column. `main` mapped trade primary keys to `id`;
+  this branch maps them to `credit_info_id`, `order_id`, `delivery_id`, and
+  `order_payments_id`, following the `team2_chainone_dev` naming. The
+  intra-trade foreign keys that reference `orders (order_id)` were created
+  successfully, which confirms `order_id`. The other three names must be
+  confirmed with the primary-key query in `verify_trade_schema.sql` before
+  deployment; if any row reports `MISMATCH`, fix the entity mapping first.
 - `team2_chainone_dev`: on 2026-12-06, `credit_info` had 908 rows; the other
   three trade tables had zero. Whether those 908 rows belong in the target
   schema and whether their `company_id` values match RDS companies is unknown.
@@ -34,22 +39,33 @@ The RDS foreign-key migration and dual-DB deployment are separate later stages.
 2. Completed: `verify_trade_schema.sql` confirmed that the four target tables
    are empty, have expected columns and internal foreign keys, and have no
    `company` foreign keys.
-3. Before the app switch, check the trade schema and apply
-   `20261206_add_trade_credit_base_date.sql` after coordinating the change.
-4. Later, after the data owner resolves the 908 `credit_info` rows and the
-   app switch is scheduled, re-run `preflight_rds.sql`. Review and run
+3. Before the app switch, re-run `verify_trade_schema.sql` and confirm that
+   the primary-key query reports `OK` for all four tables.
+4. Stop writes from the existing backend before touching RDS: scale the
+   current Deployment to zero (or otherwise block write APIs and schedulers)
+   and wait until in-flight requests finish. Keep writes stopped until the
+   dual-DB backend from step 7 is deployed and verified. Otherwise the old
+   backend can keep writing orders to `chainone_service.orders`, which the
+   dual-DB backend never reads. Back up the RDS schema, as `README.md`
+   requires before every migration.
+5. With writes stopped, and after the data owner resolves the 908
+   `credit_info` rows, re-run `preflight_rds.sql` and confirm the old RDS trade
+   tables still have zero rows. Review and run
    `20261206_remove_rds_trade_fks.sql` on the RDS instance.
    It removes four cross-database foreign keys. It leaves the old empty RDS
    trade tables in place for a separate cleanup decision.
-5. Update the `dual-dev-trade-env` Secret so `TRADE_DB_URL` points to
+6. Update the `dual-dev-trade-env` Secret so `TRADE_DB_URL` points to
    `jdbc:mysql://ap.loclx.io:12312/team2_chainone?sslMode=REQUIRED`.
    Configure the Deployment with existing RDS `DB_*` and new `TRADE_DB_*`
    variables. The backend Deployment manifests are not in this repository.
-6. Deploy the dual-DB backend and verify startup and representative read/write
+7. Deploy the dual-DB backend and verify startup and representative read/write
    API paths. Check that new trade rows land in `team2_chainone` and service
    rows land in `chainone_service`. Investigate any partial cross-DB write,
    because the two local transaction managers do not create one atomic
    transaction across both databases.
+   Credit-info updates write the `UPDATE_CREDIT_INFO` log to RDS only after
+   the trade transaction commits; if that log write fails, the backend logs an
+   ERROR with the credit-info, company, and employee IDs for backfill.
 
 Do not run any DDL script as a quick connectivity test. MySQL DDL commits
 implicitly and a partially applied script must be repaired statement by

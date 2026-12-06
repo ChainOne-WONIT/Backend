@@ -54,31 +54,19 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
     Optional<Loan> findForApproval(@Param("loanId") Long loanId);
 
     /**
-     * 대출 목록을 최근 신청 순으로 조회합니다. 신청 기업은 근거 발주의 수주 기업(supplier)입니다.
-     * companyName·companyId가 null이면 그 조건으로 거르지 않습니다.
+     * 대출 목록을 최근 신청 순으로 조회합니다.
+     * 발주는 trade DB에 있으므로 신청 기업(발주의 수주 기업) 조건은 서비스에서 거릅니다.
      */
     @Query("""
             SELECT loan FROM Loan loan
-            JOIN FETCH loan.order loanOrder
-            JOIN FETCH loanOrder.supplier supplier
-            JOIN FETCH loanOrder.buyer buyer
             WHERE loan.status IN :statuses
-            AND (:companyName IS NULL OR supplier.companyName LIKE CONCAT('%', :companyName, '%'))
-            AND (:companyId IS NULL OR supplier.id = :companyId)
             ORDER BY loan.createdAt DESC, loan.id DESC
             """)
-    List<Loan> search(
-            @Param("statuses") Collection<LoanStatus> statuses,
-            @Param("companyName") String companyName,
-            @Param("companyId") Long companyId
-    );
+    List<Loan> search(@Param("statuses") Collection<LoanStatus> statuses);
 
-    /** 대출 상세에 필요한 발주·기업·한도·계좌·처리 직원을 함께 조회합니다. */
+    /** 대출 상세에 필요한 한도·계좌·처리 직원을 함께 조회합니다. 발주는 trade DB에서 따로 읽습니다. */
     @Query("""
             SELECT loan FROM Loan loan
-            JOIN FETCH loan.order loanOrder
-            JOIN FETCH loanOrder.supplier
-            JOIN FETCH loanOrder.buyer
             JOIN FETCH loan.creditLimit creditLimit
             JOIN FETCH creditLimit.limitApplication application
             JOIN FETCH application.account

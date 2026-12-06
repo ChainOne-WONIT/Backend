@@ -25,6 +25,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
@@ -208,6 +210,29 @@ class CreditInfoServiceTest {
         assertEquals(42L, log.getTargetId());
         assertEquals(company, log.getCompany());
         assertEquals(employee, log.getEmployee());
+    }
+
+    @Test
+    void updateInTradeTransactionWritesLogOnlyAfterCommit() {
+        Company company = company(4L, "동진산업(주)");
+        when(companyRepository.findById(4L)).thenReturn(Optional.of(company));
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(4L)).thenReturn(Optional.empty());
+        when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(gradeRepository.findLatestByCompanyIds(List.of(4L))).thenReturn(List.of());
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.updateCreditInfo(4L, 7L, new CreditInfoUpdateRequest(
+                    1, null, null, null, null, null, null, "사유"));
+            // trade 트랜잭션이 끝나기 전에는 RDS에 성공 기록을 남기지 않는다 (롤백되면 그대로 사라진다)
+            verify(logRepository, never()).save(any());
+
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(logRepository).save(any(Log.class));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

@@ -57,9 +57,12 @@ class OrderChainServiceTest {
         cheongun = company(3L, "청운테크(주)");
         dongjin = company(4L, "동진산업(주)");
         other = company(5L, "대한부품(주)");
-        for (Company company : List.of(hansung, ace, cheongun, dongjin, other)) {
-            lenient().when(companies.findById(company.getId())).thenReturn(java.util.Optional.of(company));
-        }
+        List<Company> all = List.of(hansung, ace, cheongun, dongjin, other);
+        // 체인 회사는 findAllById 한 번으로 읽는다. 요청된 id에 해당하는 회사만 돌려준다
+        lenient().when(companies.findAllById(anyCollection())).thenAnswer(invocation -> {
+            java.util.Collection<?> ids = invocation.getArgument(0);
+            return all.stream().filter(company -> ids.contains(company.getId())).toList();
+        });
         // 한성 → 에이스 → 청운 → 동진, 에이스 → 대한 (갈래)
         root = order(1001L, hansung, ace, "1000000000", null);
         firstTier = order(1002L, ace, cheongun, "300000000", root);

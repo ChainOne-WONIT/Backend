@@ -3,6 +3,10 @@ package wonit.chainone.backend.domain.order.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -43,13 +47,44 @@ class PaymentDelayServiceTest {
         ReflectionTestUtils.setField(payment, "id", 21L);
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("EMPLOYEE:7").build();
         when(payments.search(ReceiptStatus.NOT_RECEIVED)).thenReturn(List.of(payment));
-        when(companies.findById(3L)).thenReturn(java.util.Optional.of(buyer));
-        when(companies.findById(4L)).thenReturn(java.util.Optional.of(supplier));
+        when(companies.findAllById(java.util.Set.of(3L, 4L))).thenReturn(List.of(buyer, supplier));
 
         List<PaymentDelayResponse> result = service.payments(ReceiptStatus.NOT_RECEIVED, " ", jwt);
 
         assertEquals(List.of(new PaymentDelayResponse(21L, 994L, "PO-0994", "표면 코팅", 3L, "청운테크(주)",
                 4L, "동진산업(주)", new BigDecimal("90000000"), expected, 18L, ReceiptStatus.NOT_RECEIVED)), result);
+    }
+
+    @Test
+    void companyNameNarrowsTradeQueryToMatchingCompanies() {
+        PaymentDelayService service = new PaymentDelayService(payments, companies, employeeResolver);
+        Company buyer = company(3L, "청운테크(주)");
+        Company supplier = company(4L, "동진산업(주)");
+        Order order = Order.builder().orderNumber("PO-0994").buyer(buyer).supplier(supplier).itemName("표면 코팅")
+                .orderAmount(new BigDecimal("90000000")).build();
+        ReflectionTestUtils.setField(order, "id", 994L);
+        OrderPayment payment = OrderPayment.builder().order(order).paymentAmount(new BigDecimal("90000000"))
+                .receiptStatus(ReceiptStatus.NOT_RECEIVED).build();
+        ReflectionTestUtils.setField(payment, "id", 21L);
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("EMPLOYEE:7").build();
+        when(companies.findIdsByCompanyNameContaining("청운")).thenReturn(List.of(3L));
+        when(payments.searchByParties(ReceiptStatus.NOT_RECEIVED, List.of(3L))).thenReturn(List.of(payment));
+        when(companies.findAllById(java.util.Set.of(3L, 4L))).thenReturn(List.of(buyer, supplier));
+
+        List<PaymentDelayResponse> result = service.payments(ReceiptStatus.NOT_RECEIVED, " 청운 ", jwt);
+
+        assertEquals(1, result.size());
+        verify(payments, never()).search(any());
+    }
+
+    @Test
+    void unmatchedCompanyNameSkipsTradeQuery() {
+        PaymentDelayService service = new PaymentDelayService(payments, companies, employeeResolver);
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("EMPLOYEE:7").build();
+        when(companies.findIdsByCompanyNameContaining("없는회사")).thenReturn(List.of());
+
+        assertEquals(List.of(), service.payments(ReceiptStatus.NOT_RECEIVED, "없는회사", jwt));
+        verifyNoInteractions(payments);
     }
 
     @Test

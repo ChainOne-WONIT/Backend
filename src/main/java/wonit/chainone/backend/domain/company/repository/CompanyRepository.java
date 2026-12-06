@@ -20,6 +20,13 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     long countByStatus(CompanyStatus status);
 
+    /** 기업명에 검색어가 들어간 기업 id. trade DB 조회 대상을 좁힐 때 씁니다. */
+    @Query("""
+            select c.id from Company c
+            where lower(c.companyName) like lower(concat('%', :companyName, '%'))
+            """)
+    List<Long> findIdsByCompanyNameContaining(@Param("companyName") String companyName);
+
     @Query("""
             select new wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse(
                 c.id, c.companyName, c.businessNumber)

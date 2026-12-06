@@ -11,8 +11,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
@@ -32,6 +35,7 @@ import wonit.chainone.backend.domain.log.enums.LogOutcome;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
@@ -91,17 +95,42 @@ public class CreditInfoService {
         CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByIdDesc(companyId).orElse(null);
 
         CreditInfo saved = creditInfoRepository.save(nextCreditInfo(company, previous, request));
-        logRepository.save(Log.builder()
+        Log successLog = Log.builder()
                 .actionType(LogActionType.UPDATE_CREDIT_INFO)
                 .outcome(LogOutcome.SUCCESS)
                 .reason(request.reason().trim())
                 .targetId(saved.getId())
                 .company(company)
                 .employee(employee)
-                .build());
+                .build();
 
         Grade latestGrade = findLatestGrades(List.of(saved)).get(companyId);
+        saveLogAfterTradeCommit(successLog);
         return CreditInfoResponse.of(saved, company, latestGrade);
+    }
+
+    /**
+     * credit_info(trade DB)와 log(RDS)는 한 트랜잭션으로 묶이지 않습니다.
+     * 성공 기록이 롤백된 신용정보를 가리키지 않도록, trade 트랜잭션이 커밋된 뒤에만 log를 저장합니다.
+     * 커밋 뒤 log 저장이 실패하면 신용정보는 이미 저장된 상태이므로, 응답은 그대로 두고 보정용 오류 로그를 남깁니다.
+     */
+    private void saveLogAfterTradeCommit(Log successLog) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            logRepository.save(successLog);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    logRepository.save(successLog);
+                } catch (RuntimeException e) {
+                    log.error("UPDATE_CREDIT_INFO log was not saved after trade commit: creditInfoId={}, companyId={}, "
+                                    + "employeeId={}", successLog.getTargetId(), successLog.getCompany().getId(),
+                            successLog.getEmployee().getId(), e);
+                }
+            }
+        });
     }
 
     /**
@@ -129,7 +158,7 @@ public class CreditInfoService {
         Map<Long, List<CreditInfo>> creditInfosByCompany = new HashMap<>();
         List<Long> companyIds = logs.stream().map(log -> log.getCompany().getId()).distinct().toList();
         for (CreditInfo creditInfo : creditInfoRepository.findByCompanyIdInOrderByIdAsc(companyIds)) {
-            creditInfosByCompany.computeIfAbsent(creditInfo.getCompany().getId(), id -> new ArrayList<>())
+            creditInfosByCompany.computeIfAbsent(creditInfo.getCompanyId(), id -> new ArrayList<>())
                     .add(creditInfo);
         }
 
