@@ -13,4 +13,7 @@ public interface CompanyTermRepository extends JpaRepository<CompanyTerm, Long> 
             where ct.company.id in :companyIds and ct.agreed = true
             """)
     List<CompanyTerm> findAgreedByCompanies(@Param("companyIds") Collection<Long> companyIds);
+
+    @Query("select ct from CompanyTerm ct join fetch ct.term where ct.company.id = :companyId order by ct.term.id")
+    List<CompanyTerm> findAllWithTermByCompanyId(@Param("companyId") Long companyId);
 }
