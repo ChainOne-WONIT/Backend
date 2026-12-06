@@ -92,6 +92,33 @@ public class Loan extends BaseEntity {
         this.reviewStatus = reviewStatus;
     }
 
+    // 심사 대기 중인 신청을 사유와 함께 거절한다. status는 정해진 거절 값이 없어 그대로 둔다
+    public void reject(Employee reviewer, String reason) {
+        if (reviewStatus != LoanReviewStatus.PENDING) {
+            throw new IllegalStateException("Only loans under review can be rejected");
+        }
+        this.employee = reviewer;
+        this.reviewStatus = LoanReviewStatus.REJECTED;
+        this.reviewReason = reason;
+    }
+
+    // 승인 대기·보류 중인 대출인지
+    public boolean isAwaitingApproval() {
+        return status == LoanStatus.REQUESTED || status == LoanStatus.HOLD;
+    }
+
+    // 승인하면 바로 실행된다
+    public void approveAndExecute(Employee approver, LocalDate executionDate, LocalDate expirationDate) {
+        if (!isAwaitingApproval()) {
+            throw new IllegalStateException("Only requested or held loans can be approved");
+        }
+        this.employee = approver;
+        this.status = LoanStatus.EXECUTED;
+        this.reviewStatus = LoanReviewStatus.APPROVED;
+        this.loanExecutionDate = executionDate;
+        this.loanExpirationDate = expirationDate;
+    }
+
     private static boolean sameCompany(wonit.chainone.backend.domain.company.entity.Company first,
                                        wonit.chainone.backend.domain.company.entity.Company second) {
         return first == second || (first != null && second != null && first.getId() != null
