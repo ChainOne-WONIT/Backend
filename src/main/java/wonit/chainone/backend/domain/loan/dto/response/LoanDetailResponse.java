@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import wonit.chainone.backend.domain.account.entity.Account;
+import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
@@ -49,13 +50,12 @@ public record LoanDetailResponse(
     public record CreditLimitInfo(Long creditLimitId, BigDecimal approvedAmount, BigDecimal usedAmount) {
     }
 
-    public static LoanDetailResponse of(Loan loan, Grade grade) {
-        Order order = loan.getOrder();
+    public static LoanDetailResponse of(Loan loan, Order order, Company supplier, Grade grade) {
         CreditLimit creditLimit = loan.getCreditLimit();
         Account account = creditLimit.getLimitApplication().getAccount();
         return new LoanDetailResponse(
                 loan.getId(),
-                order.getSupplier().getCompanyName(),
+                supplier.getCompanyName(),
                 loan.getCreatedAt(),
                 loan.getLoanAmount(),
                 loan.getStatus(),

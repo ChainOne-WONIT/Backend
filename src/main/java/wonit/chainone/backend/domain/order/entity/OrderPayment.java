@@ -20,7 +20,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 public class OrderPayment extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "order_payments_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)

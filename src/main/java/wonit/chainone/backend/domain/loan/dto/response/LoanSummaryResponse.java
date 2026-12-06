@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.loan.dto.response;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 import wonit.chainone.backend.domain.order.entity.Order;
@@ -21,15 +22,14 @@ public record LoanSummaryResponse(
         LocalDate loanExecutionDate,
         LocalDate loanExpirationDate
 ) {
-    public static LoanSummaryResponse from(Loan loan) {
-        Order order = loan.getOrder();
+    public static LoanSummaryResponse of(Loan loan, Order order, Company supplier, Company buyer) {
         return new LoanSummaryResponse(
                 loan.getId(),
-                order.getSupplier().getCompanyName(),
+                supplier.getCompanyName(),
                 order.getId(),
                 order.getOrderNumber(),
                 order.getItemName(),
-                order.getBuyer().getCompanyName(),
+                buyer.getCompanyName(),
                 loan.getLoanAmount(),
                 loan.getStatus(),
                 loan.getCreatedAt(),

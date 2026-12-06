@@ -53,6 +53,8 @@ import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.domain.order.entity.Order;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
+import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.term.entity.Term;
 import wonit.chainone.backend.global.exception.GeneralException;
 
@@ -68,6 +70,8 @@ class EmployeeReviewServiceTest {
     @Mock LogRepository logs;
     @Mock EmployeeRepository employees;
     @Mock CompanyRepository companies;
+    @Mock CreditInfoRepository creditInfos;
+    @Mock OrderRepository orders;
 
     EmployeeReviewService service;
     Employee reviewer;
@@ -75,7 +79,7 @@ class EmployeeReviewServiceTest {
     @BeforeEach
     void setUp() {
         service = new EmployeeReviewService(applications, grades, consents, alerts, limits,
-                loans, repayments, logs, employees, companies, "20000000000");
+                loans, repayments, logs, employees, companies, creditInfos, orders, "20000000000");
         reviewer = Employee.builder().employeeNumber("E7").role(EmployeeRole.REVIEWER).build();
         ReflectionTestUtils.setField(reviewer, "id", 7L);
     }
@@ -134,6 +138,7 @@ class EmployeeReviewServiceTest {
         Company buyer = company(2L, "발주기업");
         Account account = Account.builder().company(applicant).bankCode("001").accountCode("123").build();
         CreditInfo creditInfo = CreditInfo.builder().company(applicant).build();
+        ReflectionTestUtils.setField(creditInfo, "id", 11L);
         LimitApplication application = LimitApplication.builder()
                 .supplierCompany(applicant).buyerCompany(buyer).account(account).creditInfo(creditInfo)
                 .status(LimitApplicationStatus.APPROVED).build();
@@ -186,6 +191,12 @@ class EmployeeReviewServiceTest {
                 .status(LimitApplicationStatus.REVIEWING).build();
         ReflectionTestUtils.setField(application, "id", 31L);
         when(applications.findDetailById(31L)).thenReturn(Optional.of(application));
+        when(creditInfos.findById(11L)).thenReturn(Optional.of(creditInfo));
+        when(orders.findById(41L)).thenReturn(Optional.of(basisOrder));
+        when(orders.findById(40L)).thenReturn(Optional.of(parentOrder));
+        when(companies.findById(3L)).thenReturn(Optional.of(upstream));
+        when(companies.findById(2L)).thenReturn(Optional.of(buyer));
+        when(companies.findById(1L)).thenReturn(Optional.of(applicant));
         LocalDateTime calculatedAt = LocalDateTime.of(2026, 11, 20, 9, 0);
         Grade grade = Grade.builder().company(applicant).gradeStatus(GradeStatus.STABLE)
                 .defaultProbability(new BigDecimal("0.031")).calculatedAt(calculatedAt)

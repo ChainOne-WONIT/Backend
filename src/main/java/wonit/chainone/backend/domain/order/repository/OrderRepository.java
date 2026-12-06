@@ -5,23 +5,22 @@ import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.order.entity.Order;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    long countByBuyerIdAndSupplierId(Long buyerId, Long supplierId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :orderId")
     Optional<Order> findByIdForUpdate(@Param("orderId") Long orderId);
 
-    @EntityGraph(attributePaths = {"buyer", "supplier"})
     @Query("""
             select o from Order o
-            where (:includeSent = true and o.buyer.id = :companyId
+            where (:includeSent = true and o.buyerId = :companyId
                     and (:todoOnly = false or o.orderStatus in ('DELIVERED', 'RECEIVED')))
-               or (:includeReceived = true and o.supplier.id = :companyId
+               or (:includeReceived = true and o.supplierId = :companyId
                     and (:todoOnly = false or o.orderStatus = 'PENDING'))
             """)
     List<Order> findCompanyOrders(
@@ -32,11 +31,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             Pageable pageable
     );
 
-    @EntityGraph(attributePaths = {"buyer", "supplier"})
     @Query("""
             select o from Order o
             where o.id = :orderId
-              and (o.buyer.id = :companyId or o.supplier.id = :companyId)
+              and (o.buyerId = :companyId or o.supplierId = :companyId)
             """)
     Optional<Order> findByIdAndParticipantId(
             @Param("orderId") Long orderId,

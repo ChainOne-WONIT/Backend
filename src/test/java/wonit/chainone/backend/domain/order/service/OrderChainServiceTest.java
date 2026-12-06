@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.service.CurrentEmployeeProvider;
 import wonit.chainone.backend.domain.loan.entity.Loan;
@@ -39,6 +40,7 @@ class OrderChainServiceTest {
     @Mock OrderChainRepository orders;
     @Mock LoanQueryRepository loans;
     @Mock AlertRepository alerts;
+    @Mock CompanyRepository companies;
     @Mock CurrentEmployeeProvider currentEmployee;
 
     OrderChainService service;
@@ -48,13 +50,19 @@ class OrderChainServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderChainService(orders, loans, alerts, currentEmployee);
+        service = new OrderChainService(orders, loans, alerts, companies, currentEmployee);
         lenient().when(currentEmployee.require(jwt)).thenReturn(Employee.builder().build());
         hansung = company(1L, "한성모터스(주)");
         ace = company(2L, "에이스정밀(주)");
         cheongun = company(3L, "청운테크(주)");
         dongjin = company(4L, "동진산업(주)");
         other = company(5L, "대한부품(주)");
+        List<Company> all = List.of(hansung, ace, cheongun, dongjin, other);
+        // 체인 회사는 findAllById 한 번으로 읽는다. 요청된 id에 해당하는 회사만 돌려준다
+        lenient().when(companies.findAllById(anyCollection())).thenAnswer(invocation -> {
+            java.util.Collection<?> ids = invocation.getArgument(0);
+            return all.stream().filter(company -> ids.contains(company.getId())).toList();
+        });
         // 한성 → 에이스 → 청운 → 동진, 에이스 → 대한 (갈래)
         root = order(1001L, hansung, ace, "1000000000", null);
         firstTier = order(1002L, ace, cheongun, "300000000", root);
@@ -165,7 +173,7 @@ class OrderChainServiceTest {
     private Loan loan(Long id, Order order, String amount, LoanStatus status) {
         Loan loan = mock(Loan.class);
         lenient().when(loan.getId()).thenReturn(id);
-        lenient().when(loan.getOrder()).thenReturn(order);
+        lenient().when(loan.getOrderId()).thenReturn(order.getId());
         lenient().when(loan.getLoanAmount()).thenReturn(new BigDecimal(amount));
         lenient().when(loan.getStatus()).thenReturn(status);
         return loan;

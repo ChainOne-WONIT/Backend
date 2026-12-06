@@ -57,7 +57,7 @@ class CompanyAlertRepositoryTest {
 
         List<Order> inProgress = orders.findWithCounterparties(me.getId(), ids, IN_PROGRESS);
         assertEquals(1, inProgress.size());
-        assertEquals(buyer.getId(), inProgress.get(0).getBuyer().getId());
+        assertEquals(buyer.getId(), inProgress.get(0).getBuyerId());
     }
 
     @Test

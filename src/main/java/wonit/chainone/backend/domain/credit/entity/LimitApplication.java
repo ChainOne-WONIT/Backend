@@ -2,6 +2,7 @@ package wonit.chainone.backend.domain.credit.entity;
 
 import jakarta.persistence.*;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -45,13 +46,11 @@ public class LimitApplication extends BaseEntity {
     @JoinColumn(name = "account_id", nullable = false)
     private Account account;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "credit_info_id", nullable = false)
-    private CreditInfo creditInfo;
+    @Column(name = "credit_info_id", nullable = false)
+    private Long creditInfoId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "basis_order_id")
-    private Order basisOrder;
+    @Column(name = "basis_order_id")
+    private Long basisOrderId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "system_result")
@@ -83,12 +82,12 @@ public class LimitApplication extends BaseEntity {
                 && (supplierCompany.getId() == null || !supplierCompany.getId().equals(account.getCompany().getId()))) {
             throw new IllegalArgumentException("Account must belong to the supplier");
         }
-        if (supplierCompany != creditInfo.getCompany()
-                && (supplierCompany.getId() == null || !supplierCompany.getId().equals(creditInfo.getCompany().getId()))) {
+        if (creditInfo.getId() == null || !Objects.equals(supplierCompany.getId(), creditInfo.getCompanyId())) {
             throw new IllegalArgumentException("Credit info must belong to the supplier");
         }
-        if (basisOrder != null && (!sameCompany(supplierCompany, basisOrder.getSupplier())
-                || !sameCompany(buyerCompany, basisOrder.getBuyer()))) {
+        if (basisOrder != null && (basisOrder.getId() == null
+                || !Objects.equals(supplierCompany.getId(), basisOrder.getSupplierId())
+                || !Objects.equals(buyerCompany.getId(), basisOrder.getBuyerId()))) {
             throw new IllegalArgumentException("Basis order parties must match the application");
         }
         this.supplierCompany = supplierCompany;
@@ -96,16 +95,11 @@ public class LimitApplication extends BaseEntity {
         this.status = status;
         this.buyerCompany = buyerCompany;
         this.account = account;
-        this.creditInfo = creditInfo;
-        this.basisOrder = basisOrder;
+        this.creditInfoId = creditInfo.getId();
+        this.basisOrderId = basisOrder == null ? null : basisOrder.getId();
         this.systemResult = systemResult;
         this.reviewResult = reviewResult;
         this.excludeReason = excludeReason;
-    }
-
-    private static boolean sameCompany(Company first, Company second) {
-        return first == second || (first != null && second != null && first.getId() != null
-                && first.getId().equals(second.getId()));
     }
 
     public void applyGuaranteeResult(boolean approved) {

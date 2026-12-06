@@ -29,9 +29,8 @@ public class LoanRepayment extends BaseEntity {
     @JoinColumn(name = "loan_id", nullable = false)
     private Loan loan;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "order_payment_id", nullable = false)
-    private OrderPayment orderPayment;
+    @Column(name = "order_payment_id", nullable = false)
+    private Long orderPaymentId;
 
     @Column(name = "interest_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal interestAmount;
@@ -47,16 +46,14 @@ public class LoanRepayment extends BaseEntity {
             BigDecimal interestAmount,
             LocalDateTime repaidAt
     ) {
-        if (loan == null || orderPayment == null || loan.getOrder() != orderPayment.getOrder()) {
-            if (loan == null || orderPayment == null || loan.getOrder() == null
-                    || orderPayment.getOrder() == null || loan.getOrder().getId() == null
-                    || !loan.getOrder().getId().equals(orderPayment.getOrder().getId())) {
-                throw new IllegalArgumentException("Repayment payment must belong to the loan order");
-            }
+        if (loan == null || orderPayment == null || orderPayment.getId() == null || loan.getOrderId() == null
+                || orderPayment.getOrder() == null
+                || !loan.getOrderId().equals(orderPayment.getOrder().getId())) {
+            throw new IllegalArgumentException("Repayment payment must belong to the loan order");
         }
         this.principalAmount = principalAmount;
         this.loan = loan;
-        this.orderPayment = orderPayment;
+        this.orderPaymentId = orderPayment.getId();
         this.interestAmount = interestAmount;
         this.repaidAt = repaidAt;
     }

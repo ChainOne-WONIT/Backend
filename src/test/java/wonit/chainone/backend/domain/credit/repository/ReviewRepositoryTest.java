@@ -141,6 +141,6 @@ class ReviewRepositoryTest {
         entityManager.clear();
 
         var detail = applications.findDetailById(application.getId()).orElseThrow();
-        assertEquals("PO-42", detail.getBasisOrder().getOrderNumber());
+        assertEquals(order.getId(), detail.getBasisOrderId());
     }
 }

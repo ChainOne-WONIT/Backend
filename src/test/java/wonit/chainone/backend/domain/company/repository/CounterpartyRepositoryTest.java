@@ -20,6 +20,7 @@ import wonit.chainone.backend.BackendApplication;
 @AutoConfigureTestDatabase(replace = NONE)
 class CounterpartyRepositoryTest {
     @Autowired CompanyRepository companies;
+    @Autowired wonit.chainone.backend.domain.order.repository.OrderRepository orders;
     @Autowired jakarta.persistence.EntityManager entityManager;
 
     @Test
@@ -37,8 +38,8 @@ class CounterpartyRepositoryTest {
         saveOrder("unrelated2", other, viewer);
         var detail = companies.findPublicDetail(peer.getId(), viewer.getId(), CompanyStatus.APPROVED).orElseThrow();
         assertThat(detail.company().companyId()).isEqualTo(peer.getId());
-        assertThat(detail.myOrders().received()).isEqualTo(1);
-        assertThat(detail.myOrders().sent()).isEqualTo(2);
+        assertThat(orders.countByBuyerIdAndSupplierId(peer.getId(), viewer.getId())).isEqualTo(1);
+        assertThat(orders.countByBuyerIdAndSupplierId(viewer.getId(), peer.getId())).isEqualTo(2);
     }
 
     @Test

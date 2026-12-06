@@ -102,7 +102,7 @@ class BankCommonRepositoryTest {
         List<Order> chainOrders = orders.findAccepted();
         assertEquals(List.of("PO-1", "PO-2"), chainOrders.stream().map(Order::getOrderNumber).toList());
         assertEquals(accepted.getId(), chainOrders.get(1).getParentOrder().getId());
-        assertEquals("에이스정밀(주)", chainOrders.getFirst().getSupplier().getCompanyName());
+        assertEquals(supplier.getId(), chainOrders.getFirst().getSupplierId());
 
         assertEquals(List.of(pending.getId()), loans.findPendingApproval(PageRequest.of(0, 10)).stream()
                 .map(Loan::getId).toList());

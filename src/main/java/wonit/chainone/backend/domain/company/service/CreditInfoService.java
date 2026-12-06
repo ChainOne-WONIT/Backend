@@ -11,8 +11,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
@@ -20,7 +23,7 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.exception.CreditInfoErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.company.repository.CreditInfoRepository;
+import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.repository.GradeRepository;
@@ -32,9 +35,10 @@ import wonit.chainone.backend.domain.log.enums.LogOutcome;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
 import wonit.chainone.backend.global.exception.GeneralException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
 public class CreditInfoService {
     private final CreditInfoRepository creditInfoRepository;
     private final GradeRepository gradeRepository;
@@ -54,7 +58,7 @@ public class CreditInfoService {
         CreditInfoFlag flagFilter = parseFlag(flag);
         String nameFilter = isBlank(companyName) ? null : companyName.trim();
 
-        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(nameFilter, gradeFilter,
+        List<CreditInfo> creditInfos = creditInfoRepository.searchLatest(
                 flagFilter == CreditInfoFlag.DELINQUENCY,
                 flagFilter == CreditInfoFlag.TAX_ARREARS,
                 flagFilter == CreditInfoFlag.BANKRUPTCY);
@@ -62,10 +66,18 @@ public class CreditInfoService {
             return List.of();
         }
         Map<Long, Grade> latestGrades = findLatestGrades(creditInfos);
+        Map<Long, Company> companies = companyRepository.findAllById(
+                        creditInfos.stream().map(CreditInfo::getCompanyId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Company::getId, Function.identity()));
 
         return creditInfos.stream()
+                .filter(creditInfo -> companies.containsKey(creditInfo.getCompanyId()))
+                .filter(creditInfo -> nameFilter == null || companies.get(creditInfo.getCompanyId())
+                        .getCompanyName().toLowerCase(Locale.ROOT).contains(nameFilter.toLowerCase(Locale.ROOT)))
+                .filter(creditInfo -> gradeFilter == null || (latestGrades.get(creditInfo.getCompanyId()) != null
+                        && latestGrades.get(creditInfo.getCompanyId()).getGradeStatus() == gradeFilter))
                 .map(creditInfo -> CreditInfoResponse.of(creditInfo,
-                        latestGrades.get(creditInfo.getCompany().getId())))
+                        companies.get(creditInfo.getCompanyId()), latestGrades.get(creditInfo.getCompanyId())))
                 .toList();
     }
 
@@ -74,7 +86,7 @@ public class CreditInfoService {
      * 기존 줄을 고치지 않고 credit_info에 새 줄을 추가하며, 보내지 않은 값은 직전 줄 값을 그대로 씁니다.
      * 수정 사유는 log에 UPDATE_CREDIT_INFO로 남기고, target_id에는 새 credit_info id를 넣습니다.
      */
-    @Transactional
+    @Transactional(transactionManager = "tradeTransactionManager")
     public CreditInfoResponse updateCreditInfo(Long companyId, Long employeeId, CreditInfoUpdateRequest request) {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new GeneralException(CreditInfoErrorCode.COMPANY_NOT_FOUND));
@@ -83,17 +95,42 @@ public class CreditInfoService {
         CreditInfo previous = creditInfoRepository.findTopByCompanyIdOrderByIdDesc(companyId).orElse(null);
 
         CreditInfo saved = creditInfoRepository.save(nextCreditInfo(company, previous, request));
-        logRepository.save(Log.builder()
+        Log successLog = Log.builder()
                 .actionType(LogActionType.UPDATE_CREDIT_INFO)
                 .outcome(LogOutcome.SUCCESS)
                 .reason(request.reason().trim())
                 .targetId(saved.getId())
                 .company(company)
                 .employee(employee)
-                .build());
+                .build();
 
         Grade latestGrade = findLatestGrades(List.of(saved)).get(companyId);
-        return CreditInfoResponse.of(saved, latestGrade);
+        saveLogAfterTradeCommit(successLog);
+        return CreditInfoResponse.of(saved, company, latestGrade);
+    }
+
+    /**
+     * credit_info(trade DB)와 log(RDS)는 한 트랜잭션으로 묶이지 않습니다.
+     * 성공 기록이 롤백된 신용정보를 가리키지 않도록, trade 트랜잭션이 커밋된 뒤에만 log를 저장합니다.
+     * 커밋 뒤 log 저장이 실패하면 신용정보는 이미 저장된 상태이므로, 응답은 그대로 두고 보정용 오류 로그를 남깁니다.
+     */
+    private void saveLogAfterTradeCommit(Log successLog) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            logRepository.save(successLog);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    logRepository.save(successLog);
+                } catch (RuntimeException e) {
+                    log.error("UPDATE_CREDIT_INFO log was not saved after trade commit: creditInfoId={}, companyId={}, "
+                                    + "employeeId={}", successLog.getTargetId(), successLog.getCompany().getId(),
+                            successLog.getEmployee().getId(), e);
+                }
+            }
+        });
     }
 
     /**
@@ -121,7 +158,7 @@ public class CreditInfoService {
         Map<Long, List<CreditInfo>> creditInfosByCompany = new HashMap<>();
         List<Long> companyIds = logs.stream().map(log -> log.getCompany().getId()).distinct().toList();
         for (CreditInfo creditInfo : creditInfoRepository.findByCompanyIdInOrderByIdAsc(companyIds)) {
-            creditInfosByCompany.computeIfAbsent(creditInfo.getCompany().getId(), id -> new ArrayList<>())
+            creditInfosByCompany.computeIfAbsent(creditInfo.getCompanyId(), id -> new ArrayList<>())
                     .add(creditInfo);
         }
 
@@ -207,7 +244,7 @@ public class CreditInfoService {
 
     private Map<Long, Grade> findLatestGrades(List<CreditInfo> creditInfos) {
         List<Long> companyIds = creditInfos.stream()
-                .map(creditInfo -> creditInfo.getCompany().getId())
+                .map(CreditInfo::getCompanyId)
                 .toList();
         return gradeRepository.findLatestByCompanyIds(companyIds).stream()
                 .collect(Collectors.toMap(grade -> grade.getCompany().getId(), Function.identity(),

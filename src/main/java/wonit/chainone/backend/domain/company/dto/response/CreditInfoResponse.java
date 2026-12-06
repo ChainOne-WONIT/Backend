@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.company.dto.response;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 
@@ -21,11 +22,11 @@ public record CreditInfoResponse(
 ) {
     private static final BigDecimal PERCENT = BigDecimal.valueOf(100);
 
-    public static CreditInfoResponse of(CreditInfo creditInfo, Grade grade) {
+    public static CreditInfoResponse of(CreditInfo creditInfo, Company company, Grade grade) {
         return new CreditInfoResponse(
                 creditInfo.getId(),
-                creditInfo.getCompany().getId(),
-                creditInfo.getCompany().getCompanyName(),
+                creditInfo.getCompanyId(),
+                company.getCompanyName(),
                 grade == null ? null : grade.getGradeStatus(),
                 grade == null ? null : grade.getDefaultProbability(),
                 creditInfo.getBusinessYears(),

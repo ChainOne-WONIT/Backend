@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 
 class CreditInfoChangeFormatterTest {
@@ -46,7 +48,10 @@ class CreditInfoChangeFormatterTest {
     private CreditInfo creditInfo(Integer businessYears, String revenue, String totalLiabilities, String totalEquity,
                                   Boolean hasDelinquency, Boolean hasTaxArrears,
                                   Boolean hasBankruptcy, Boolean hasRehabilitation) {
+        Company company = Company.builder().companyName("청운테크(주)").build();
+        ReflectionTestUtils.setField(company, "id", 1L);
         return CreditInfo.builder()
+                .company(company)
                 .businessYears(businessYears)
                 .revenue(revenue == null ? null : new BigDecimal(revenue))
                 .totalLiabilities(totalLiabilities == null ? null : new BigDecimal(totalLiabilities))

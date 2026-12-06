@@ -1,5 +1,6 @@
 package wonit.chainone.backend.domain.order.repository;
 
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,13 +12,20 @@ import wonit.chainone.backend.domain.order.enums.ReceiptStatus;
 public interface OrderPaymentQueryRepository extends JpaRepository<OrderPayment, Long> {
     @Query("""
             select p from OrderPayment p
-            join fetch p.order o join fetch o.buyer b join fetch o.supplier s
+            join fetch p.order o
             where (:receiptStatus is null or p.receiptStatus = :receiptStatus)
-              and (:companyName is null
-                   or lower(b.companyName) like lower(concat('%', :companyName, '%'))
-                   or lower(s.companyName) like lower(concat('%', :companyName, '%')))
             order by o.expectedPaymentDate asc, p.id asc
             """)
-    List<OrderPayment> search(@Param("receiptStatus") ReceiptStatus receiptStatus,
-                              @Param("companyName") String companyName);
+    List<OrderPayment> search(@Param("receiptStatus") ReceiptStatus receiptStatus);
+
+    /** 구매자 또는 공급자가 companyIds에 든 결제만 조회합니다. */
+    @Query("""
+            select p from OrderPayment p
+            join fetch p.order o
+            where (:receiptStatus is null or p.receiptStatus = :receiptStatus)
+              and (o.buyerId in :companyIds or o.supplierId in :companyIds)
+            order by o.expectedPaymentDate asc, p.id asc
+            """)
+    List<OrderPayment> searchByParties(@Param("receiptStatus") ReceiptStatus receiptStatus,
+                                       @Param("companyIds") Collection<Long> companyIds);
 }
