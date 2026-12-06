@@ -8,12 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
+import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
@@ -178,7 +180,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("3400000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(4L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(4L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(4L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> {
             CreditInfo saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 42L);
@@ -215,7 +217,7 @@ class CreditInfoServiceTest {
                 new BigDecimal("1900000000"), new BigDecimal("1000000000"));
         when(companyRepository.findById(2L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(2L)).thenReturn(Optional.of(previous));
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(2L)).thenReturn(Optional.of(previous));
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(2L))).thenReturn(List.of());
 
@@ -226,7 +228,6 @@ class CreditInfoServiceTest {
         ArgumentCaptor<CreditInfo> saved = ArgumentCaptor.forClass(CreditInfo.class);
         verify(creditInfoRepository).save(saved.capture());
         assertEquals(8, saved.getValue().getBusinessYears());
-        assertEquals(LocalDate.of(2026, 11, 1), saved.getValue().getBaseDate());
         assertFalse(saved.getValue().getHasDelinquency());
         assertFalse(saved.getValue().getHasBankruptcy());
         assertFalse(saved.getValue().getHasRehabilitation());
@@ -240,7 +241,7 @@ class CreditInfoServiceTest {
         Company company = company(5L, "신규기업");
         when(companyRepository.findById(5L)).thenReturn(Optional.of(company));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L)));
-        when(creditInfoRepository.findTopByCompanyIdOrderByBaseDateDescIdDesc(5L)).thenReturn(Optional.empty());
+        when(creditInfoRepository.findTopByCompanyIdOrderByIdDesc(5L)).thenReturn(Optional.empty());
         when(creditInfoRepository.save(any(CreditInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(gradeRepository.findLatestByCompanyIds(List.of(5L))).thenReturn(List.of());
 
@@ -267,6 +268,76 @@ class CreditInfoServiceTest {
         verify(logRepository, never()).save(any());
     }
 
+    @Test
+    void logsDescribeChangeAgainstPreviousRow() {
+        Company dongjin = company(4L, "동진산업(주)");
+        Company ace = company(1L, "에이스정밀(주)");
+        CreditInfo dongjinOld = creditInfo(41L, dongjin, false, false, false, false, null, null);
+        CreditInfo dongjinNew = creditInfo(42L, dongjin, false, true, false, false, null, null);
+        CreditInfo aceFirst = creditInfo(10L, ace, false, false, false, false, null, null);
+        Log dongjinLog = log(118L, dongjin, employee(7L), 42L, "국세청 체납 확인 (11-20)",
+                LocalDateTime.of(2026, 11, 20, 9, 31));
+        Log aceLog = log(104L, ace, employee(7L), 10L, "최초 등록", LocalDateTime.of(2026, 11, 12, 14, 10));
+        when(logRepository.searchByActionType(LogActionType.UPDATE_CREDIT_INFO, "동", null, null, null))
+                .thenReturn(List.of(dongjinLog, aceLog));
+        when(creditInfoRepository.findByCompanyIdInOrderByIdAsc(List.of(4L, 1L)))
+                .thenReturn(List.of(aceFirst, dongjinOld, dongjinNew));
+
+        List<CreditInfoLogResponse> result = service.getCreditInfoLogs(" 동 ", "", null, " ");
+
+        assertEquals(2, result.size());
+        CreditInfoLogResponse first = result.get(0);
+        assertEquals(118L, first.logId());
+        assertEquals(LocalDateTime.of(2026, 11, 20, 9, 31), first.createdAt());
+        assertEquals(4L, first.companyId());
+        assertEquals("동진산업(주)", first.companyName());
+        assertEquals("김하늘", first.employeeName());
+        assertEquals("세금 체납 없음 → 있음", first.content());
+        assertEquals("국세청 체납 확인 (11-20)", first.reason());
+        assertEquals("최초 입력", result.get(1).content());
+    }
+
+    @Test
+    void logsDateRangeIncludesWholeEndDay() {
+        when(logRepository.searchByActionType(eq(LogActionType.UPDATE_CREDIT_INFO), isNull(), eq("김하늘"),
+                eq(LocalDateTime.of(2026, 11, 1, 0, 0)), eq(LocalDateTime.of(2026, 12, 1, 0, 0))))
+                .thenReturn(List.of());
+
+        assertTrue(service.getCreditInfoLogs(null, "김하늘", "2026-11-01", "2026-11-30").isEmpty());
+        verify(creditInfoRepository, never()).findByCompanyIdInOrderByIdAsc(any());
+    }
+
+    @Test
+    void logsWithWrongDateFormatThrowsBadRequest() {
+        GeneralException exception = assertThrows(GeneralException.class,
+                () -> service.getCreditInfoLogs(null, null, "2026/11/01", null));
+
+        assertEquals(CreditInfoErrorCode.INVALID_LOG_DATE, exception.getErrorCode());
+    }
+
+    @Test
+    void logsWithReversedDateRangeThrowsBadRequest() {
+        GeneralException exception = assertThrows(GeneralException.class,
+                () -> service.getCreditInfoLogs(null, null, "2026-11-30", "2026-11-01"));
+
+        assertEquals(CreditInfoErrorCode.INVALID_LOG_DATE_RANGE, exception.getErrorCode());
+        verify(logRepository, never()).searchByActionType(any(), any(), any(), any(), any());
+    }
+
+    private Log log(Long id, Company company, Employee employee, Long targetId, String reason, LocalDateTime createdAt) {
+        Log log = Log.builder()
+                .actionType(LogActionType.UPDATE_CREDIT_INFO)
+                .outcome(LogOutcome.SUCCESS)
+                .reason(reason)
+                .targetId(targetId)
+                .company(company)
+                .employee(employee)
+                .build();
+        ReflectionTestUtils.setField(log, "id", id);
+        ReflectionTestUtils.setField(log, "createdAt", createdAt);
+        return log;
+    }
+
     private Employee employee(Long id) {
         Employee employee = Employee.builder().employeeNumber("review01").name("김하늘").role(EmployeeRole.REVIEWER).build();
         ReflectionTestUtils.setField(employee, "id", id);
@@ -284,7 +355,6 @@ class CreditInfoServiceTest {
                                   BigDecimal totalLiabilities, BigDecimal totalEquity) {
         CreditInfo creditInfo = CreditInfo.builder()
                 .company(company)
-                .baseDate(LocalDate.of(2026, 11, 1))
                 .hasDelinquency(hasDelinquency)
                 .hasTaxArrears(hasTaxArrears)
                 .hasBankruptcy(hasBankruptcy)

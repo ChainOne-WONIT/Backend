@@ -27,6 +27,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.company.dto.request.CreditInfoUpdateRequest;
+import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.exception.CreditInfoErrorCode;
 import wonit.chainone.backend.domain.company.service.CreditInfoService;
@@ -153,6 +154,33 @@ class CreditInfoControllerTest {
                                 """)
                         .with(jwt().jwt(token -> token.subject("COMPANY:4"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_COMPANY"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void reviewerGetsCreditInfoLogs() throws Exception {
+        when(creditInfoService.getCreditInfoLogs("동진", null, "2026-11-01", null)).thenReturn(List.of(
+                new CreditInfoLogResponse(118L, java.time.LocalDateTime.of(2026, 11, 20, 9, 31), 4L, "동진산업(주)",
+                        "김하늘", "세금 체납 없음 → 있음", "국세청 체납 확인 (11-20)")));
+
+        mockMvc.perform(get("/api/v1/credit-infos/logs")
+                        .param("companyName", "동진")
+                        .param("from", "2026-11-01")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_REVIEWER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result[0].logId").value(118))
+                .andExpect(jsonPath("$.result[0].createdAt").value("2026-11-20T09:31:00"))
+                .andExpect(jsonPath("$.result[0].companyName").value("동진산업(주)"))
+                .andExpect(jsonPath("$.result[0].employeeName").value("김하늘"))
+                .andExpect(jsonPath("$.result[0].content").value("세금 체납 없음 → 있음"))
+                .andExpect(jsonPath("$.result[0].reason").value("국세청 체납 확인 (11-20)"));
+    }
+
+    @Test
+    void nonReviewerCannotGetCreditInfoLogs() throws Exception {
+        mockMvc.perform(get("/api/v1/credit-infos/logs")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_COMPANY"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }

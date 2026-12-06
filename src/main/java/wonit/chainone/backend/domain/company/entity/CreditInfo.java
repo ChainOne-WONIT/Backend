@@ -22,10 +22,6 @@ public class CreditInfo extends BaseEntity {
     @Column(name = "company_id", nullable = false)
     private Long companyId;
 
-    /** 정보 기준일. 기업마다 이 날짜가 가장 늦은 행을 최신 심사 정보로 봅니다. */
-    @Column(name = "base_date")
-    private LocalDate baseDate;
-
     @Column(name = "has_delinquency")
     private Boolean hasDelinquency;
 
@@ -111,7 +107,6 @@ public class CreditInfo extends BaseEntity {
             throw new IllegalArgumentException("A persisted company is required");
         }
         this.companyId = company.getId();
-        this.baseDate = baseDate;
         this.hasDelinquency = hasDelinquency;
         this.hasTaxArrears = hasTaxArrears;
         this.hasRehabilitation = hasRehabilitation;

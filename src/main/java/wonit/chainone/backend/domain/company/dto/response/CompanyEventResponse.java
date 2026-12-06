@@ -10,15 +10,13 @@ public record CompanyEventResponse(
         Long companyId,
         String companyName,
         CompanyEventType eventType,
-        String detail,
         LocalDate occurredOn,
         String employeeName,
-        LocalDateTime createdAt,
-        boolean cancelled
+        LocalDateTime createdAt
 ) {
     public static CompanyEventResponse from(CompanyEvent event) {
         return new CompanyEventResponse(event.getId(), event.getCompany().getId(),
-                event.getCompany().getCompanyName(), event.getEventType(), event.getDetail(),
-                event.getOccurredOn(), event.getEmployee().getName(), event.getCreatedAt(), event.isCancelled());
+                event.getCompany().getCompanyName(), event.getEventType(),
+                event.getOccurredOn(), event.getEmployee().getName(), event.getCreatedAt());
     }
 }

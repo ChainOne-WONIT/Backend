@@ -58,7 +58,7 @@ class LoanMonitoringRepositoryTest {
                 .eventType(CompanyEventType.TAX_ARREARS).occurredOn(LocalDate.of(2026, 11, 1)).build());
         CompanyEvent newer = persist(CompanyEvent.builder().company(chungwoon).employee(reviewer)
                 .eventType(CompanyEventType.CREDIT_RATING_DOWNGRADED).occurredOn(LocalDate.of(2026, 11, 8))
-                .detail("BB → BB-").build());
+                .build());
         persist(CompanyEvent.builder().company(hansung).employee(reviewer)
                 .eventType(CompanyEventType.MERGED).occurredOn(LocalDate.of(2026, 11, 2)).build());
         flushAndClear();
@@ -66,7 +66,6 @@ class LoanMonitoringRepositoryTest {
         List<CompanyEvent> result = events.search("청운");
 
         assertEquals(List.of(newer.getId(), older.getId()), result.stream().map(CompanyEvent::getId).toList());
-        assertEquals("BB → BB-", result.getFirst().getDetail());
         assertEquals("이도윤", result.getFirst().getEmployee().getName());
         assertEquals(3, events.search(null).size());
     }

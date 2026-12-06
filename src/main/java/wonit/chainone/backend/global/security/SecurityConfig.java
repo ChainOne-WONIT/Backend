@@ -108,7 +108,10 @@ public class SecurityConfig {
                                 "/api/v1/companies/signup",
                                 "/api/v1/companies/signup/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/credit-infos").hasRole("REVIEWER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/loans", "/api/v1/loans/{loanId}")
+                        .hasAnyRole("REVIEWER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/credit-infos", "/api/v1/credit-infos/logs")
+                                .hasRole("REVIEWER")
                         .requestMatchers(HttpMethod.POST, "/api/v1/companies/{companyId}/credit-infos").hasRole("REVIEWER")
                         .requestMatchers(orderRegistration, orderAcceptance, deliveryRegistration,
                                 receiptConfirmation, paymentRegistration, paymentConfirmation, paymentNotReceived,
@@ -131,4 +134,4 @@ public class SecurityConfig {
                         }));
         return http.build();
     }
-}
+}

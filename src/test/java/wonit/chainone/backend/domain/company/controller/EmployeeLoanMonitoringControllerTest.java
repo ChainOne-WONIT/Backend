@@ -61,21 +61,21 @@ class EmployeeLoanMonitoringControllerTest {
     @Test
     void reviewerCanListEvents() throws Exception {
         when(eventService.events(eq("청운"), any(Jwt.class))).thenReturn(List.of(new CompanyEventResponse(1L, 3L,
-                "청운테크(주)", CompanyEventType.CREDIT_RATING_DOWNGRADED, "BB → BB-", LocalDate.of(2026, 11, 8),
-                "이도윤", LocalDateTime.of(2026, 11, 8, 9, 0), false)));
+                "청운테크(주)", CompanyEventType.CREDIT_RATING_DOWNGRADED, LocalDate.of(2026, 11, 8),
+                "이도윤", LocalDateTime.of(2026, 11, 8, 9, 0))));
 
         mockMvc.perform(get("/api/v1/employees/company-events").param("companyName", "청운")
                         .header("Authorization", bearer("EMPLOYEE", "REVIEWER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result[0].eventType").value("CREDIT_RATING_DOWNGRADED"))
-                .andExpect(jsonPath("$.result[0].cancelled").value(false));
+                .andExpect(jsonPath("$.result[0].employeeName").value("이도윤"));
     }
 
     @Test
     void reviewerCanRegisterEvent() throws Exception {
         when(eventService.register(any(CompanyEventRequest.class), any(Jwt.class))).thenReturn(
-                new CompanyEventResponse(4L, 1L, "한성모터스(주)", CompanyEventType.TAX_ARREARS, null,
-                        LocalDate.of(2026, 11, 30), "이도윤", LocalDateTime.of(2026, 12, 1, 10, 0), false));
+                new CompanyEventResponse(4L, 1L, "한성모터스(주)", CompanyEventType.TAX_ARREARS,
+                        LocalDate.of(2026, 11, 30), "이도윤", LocalDateTime.of(2026, 12, 1, 10, 0)));
 
         mockMvc.perform(post("/api/v1/employees/company-events")
                         .header("Authorization", bearer("EMPLOYEE", "REVIEWER"))
