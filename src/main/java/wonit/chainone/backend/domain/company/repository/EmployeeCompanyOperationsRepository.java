@@ -11,6 +11,7 @@ import wonit.chainone.backend.domain.company.dto.response.SignupApplicationDetai
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse;
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse.OptionalConsents;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.log.enums.LogActionType;
 
 @Repository
 @RequiredArgsConstructor
@@ -19,21 +20,62 @@ public class EmployeeCompanyOperationsRepository {
 
     public List<SignupApplicationSummaryResponse> findSignupApplications(
             List<CompanyStatus> statuses, String companyName) {
+        // 처리일·처리자·반려 사유는 그 기업의 마지막 가입 승인·반려 기록(log)에서,
+        // 선택 동의는 약관 종류별 마지막 동의 기록(company_term)에서 가져온다.
         return jdbcClient.sql("""
-                select id as company_id, company_name, login_id, business_number as business_no, ceo_name, industry, created_at, status
-                from company
-                where status in (:statuses)
-                  and (:companyName = '' or locate(lower(:companyName), lower(company_name)) > 0)
-                order by created_at desc, id desc
+                select c.id as company_id, c.company_name, c.login_id, c.business_number as business_no, c.ceo_name,
+                       c.industry, c.created_at, c.status,
+                       d.created_at as decided_at, e.name as decided_by,
+                       case when d.action_type = 'SIGNUP_REJECT' then d.reason end as reject_reason,
+                       (select ct.is_agreed from company_term ct join term t on t.id = ct.term_id
+                        where ct.company_id = c.id and t.term_type = 'FINANCIAL_INFO'
+                        order by ct.id desc limit 1) as financial_info,
+                       (select ct.is_agreed from company_term ct join term t on t.id = ct.term_id
+                        where ct.company_id = c.id and t.term_type = 'CREDIT_INFO'
+                        order by ct.id desc limit 1) as credit_info
+                from company c
+                left join log d on d.id = (
+                    select max(l.id) from log l
+                    where l.company_id = c.id and l.action_type in ('SIGNUP_APPROVE', 'SIGNUP_REJECT'))
+                left join employee e on e.id = d.employee_id
+                where c.status in (:statuses)
+                  and (:companyName = '' or locate(lower(:companyName), lower(c.company_name)) > 0)
+                order by c.created_at desc, c.id desc
                 """)
                 .param("statuses", statuses.stream().map(CompanyStatus::name).toList())
                 .param("companyName", companyName)
                 .query((row, rowNum) -> new SignupApplicationSummaryResponse(
                         row.getLong("company_id"), row.getString("company_name"), row.getString("login_id"),
                         row.getString("business_no"), row.getString("ceo_name"), row.getString("industry"),
-                        row.getObject("created_at", LocalDateTime.class), new OptionalConsents(null, null),
-                        CompanyStatus.valueOf(row.getString("status")), null, null, null))
+                        row.getObject("created_at", LocalDateTime.class),
+                        new OptionalConsents(row.getObject("financial_info", Boolean.class),
+                                row.getObject("credit_info", Boolean.class)),
+                        CompanyStatus.valueOf(row.getString("status")),
+                        row.getObject("decided_at", LocalDateTime.class), row.getString("decided_by"),
+                        row.getString("reject_reason")))
                 .list();
+    }
+
+    /** 가입 승인·반려를 처리 기록(log)에 남긴다. target_id·company_id = 기업 ID */
+    public void insertSignupDecisionLog(long companyId, long employeeId, LogActionType actionType,
+                                        String reason, LocalDateTime at) {
+        jdbcClient.sql("""
+                insert into log (created_at, updated_at, action_type, outcome, reason, target_id, company_id, employee_id)
+                values (:at, :at, :actionType, 'SUCCESS', :reason, :companyId, :companyId, :employeeId)
+                """)
+                .param("at", at)
+                .param("actionType", actionType.name())
+                .param("reason", reason)
+                .param("companyId", companyId)
+                .param("employeeId", employeeId)
+                .update();
+    }
+
+    public Optional<String> findEmployeeName(long employeeId) {
+        return jdbcClient.sql("select name from employee where id = :employeeId")
+                .param("employeeId", employeeId)
+                .query(String.class)
+                .optional();
     }
 
     public Optional<SignupCompany> findSignupCompany(long companyId) {

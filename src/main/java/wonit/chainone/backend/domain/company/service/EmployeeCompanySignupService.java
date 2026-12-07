@@ -1,5 +1,6 @@
 package wonit.chainone.backend.domain.company.service;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.exception.CompanySignupErrorCode;
 import wonit.chainone.backend.domain.company.repository.EmployeeCompanyOperationsRepository;
 import wonit.chainone.backend.domain.employee.service.EmployeeOperationsAccess;
+import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.global.code.GeneralErrorCode;
 import wonit.chainone.backend.global.exception.GeneralException;
 
@@ -57,19 +59,26 @@ public class EmployeeCompanySignupService {
 
     @Transactional
     public SignupApprovalResponse approveSignup(Jwt jwt, Long companyId) {
-        operationsAccess.requireAdmin(jwt);
+        long employeeId = operationsAccess.requireAdmin(jwt);
         changePendingStatus(companyId, CompanyStatus.APPROVED);
-        return new SignupApprovalResponse(companyId, CompanyStatus.APPROVED, null, null);
+        LocalDateTime now = LocalDateTime.now();
+        companyRepository.insertSignupDecisionLog(companyId, employeeId, LogActionType.SIGNUP_APPROVE, null, now);
+        return new SignupApprovalResponse(companyId, CompanyStatus.APPROVED, now,
+                companyRepository.findEmployeeName(employeeId).orElse(null));
     }
 
     @Transactional
     public SignupRejectionResponse rejectSignup(Jwt jwt, Long companyId, String reason) {
-        operationsAccess.requireAdmin(jwt);
+        long employeeId = operationsAccess.requireAdmin(jwt);
         if (reason == null || reason.isBlank() || reason.length() > 255) {
             throw new GeneralException(GeneralErrorCode.INVALID_PARAMETER);
         }
+        String trimmed = reason.strip();
         changePendingStatus(companyId, CompanyStatus.REJECTED);
-        return new SignupRejectionResponse(companyId, CompanyStatus.REJECTED, null, null, null);
+        LocalDateTime now = LocalDateTime.now();
+        companyRepository.insertSignupDecisionLog(companyId, employeeId, LogActionType.SIGNUP_REJECT, trimmed, now);
+        return new SignupRejectionResponse(companyId, CompanyStatus.REJECTED, now,
+                companyRepository.findEmployeeName(employeeId).orElse(null), trimmed);
     }
 
     private void changePendingStatus(Long companyId, CompanyStatus status) {

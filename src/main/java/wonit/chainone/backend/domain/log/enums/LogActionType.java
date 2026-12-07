@@ -9,5 +9,7 @@ public enum LogActionType {
     // 대출 보류 (target_id = loan.id, reason = 보류 사유)
     HOLD_LOAN,
     // 신용보증기금에 한도 신청 자료 보냄 (target_id = limit_application.id)
-    SEND_GUARANTEE
+    SEND_GUARANTEE,
+    // 기업 가입 승인·반려 (target_id = company.id, reason = 반려 사유)
+    SIGNUP_APPROVE, SIGNUP_REJECT
 }
