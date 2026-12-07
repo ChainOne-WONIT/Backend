@@ -25,19 +25,19 @@ public interface LimitApplicationRepository extends JpaRepository<LimitApplicati
             where (:fromAt is null or a.createdAt >= :fromAt)
               and (:untilAt is null or a.createdAt < :untilAt)
               and (:companyName is null or lower(s.companyName) like lower(concat('%', :companyName, '%')))
-              and (:status is null or a.status = :status)
+              and a.status in :statuses
             """, countQuery = """
             select count(a) from LimitApplication a join a.supplierCompany s
             where (:fromAt is null or a.createdAt >= :fromAt)
               and (:untilAt is null or a.createdAt < :untilAt)
               and (:companyName is null or lower(s.companyName) like lower(concat('%', :companyName, '%')))
-              and (:status is null or a.status = :status)
+              and a.status in :statuses
             """)
     Page<LimitApplication> search(
             @Param("fromAt") LocalDateTime fromAt,
             @Param("untilAt") LocalDateTime untilAt,
             @Param("companyName") String companyName,
-            @Param("status") LimitApplicationStatus status,
+            @Param("statuses") Collection<LimitApplicationStatus> statuses,
             Pageable pageable);
 
     @Query("""

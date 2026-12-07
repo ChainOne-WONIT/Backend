@@ -23,6 +23,7 @@ import wonit.chainone.backend.domain.credit.dto.response.ReviewApplicationDetail
 import wonit.chainone.backend.domain.credit.dto.response.ReviewApplicationPageResponse;
 import wonit.chainone.backend.domain.credit.dto.response.ReviewDashboardResponse;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
+import wonit.chainone.backend.domain.credit.enums.ReviewStatusGroup;
 import wonit.chainone.backend.domain.credit.service.EmployeeReviewService;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
 
@@ -53,12 +54,13 @@ public class EmployeeReviewController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String companyName,
             @RequestParam(required = false) LimitApplicationStatus status,
+            @RequestParam(required = false) ReviewStatusGroup group,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ApiResponse.onSuccess("성공적으로 처리되었습니다.",
-                reviewService.applications(from, to, companyName, status, page, size, jwt));
+                reviewService.applications(from, to, companyName, status, group, page, size, jwt));
     }
 
     @PostMapping("/applications/{applicationId}/view")
