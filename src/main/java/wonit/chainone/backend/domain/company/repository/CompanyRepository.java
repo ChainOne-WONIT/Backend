@@ -3,6 +3,7 @@ package wonit.chainone.backend.domain.company.repository;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
@@ -36,6 +37,22 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
             """)
     List<CounterpartyResponse> findCounterparties(@Param("companyId") Long companyId,
                                                   @Param("status") CompanyStatus status);
+
+    /**
+     * 이벤트 신호를 등록할 기업 검색. 기업명 일부(대소문자 무시) 또는 사업자번호 숫자 일부(하이픈 무시)로 찾습니다.
+     * 검색어가 비면 전체에서 기업명 순으로 앞쪽만 돌려줍니다.
+     */
+    @Query("""
+            select new wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse(
+                c.id, c.companyName, c.businessNumber)
+            from Company c
+            where c.status = :status
+              and (:keyword = '' or locate(lower(:keyword), lower(c.companyName)) > 0
+                   or (:digits <> '' and locate(:digits, replace(c.businessNumber, '-', '')) > 0))
+            order by c.companyName, c.id
+            """)
+    List<CounterpartyResponse> searchEventTargets(@Param("status") CompanyStatus status,
+            @Param("keyword") String keyword, @Param("digits") String digits, Pageable pageable);
 
     default List<PublicCompanyResponse> searchCompanies(Long companyId, CompanyStatus status, String query) {
         List<Industry> industries = query == null ? List.of() : Arrays.stream(Industry.values())

@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.company.dto.request.CompanyEventRequest;
 import wonit.chainone.backend.domain.company.dto.response.AlertActionResponse;
 import wonit.chainone.backend.domain.company.dto.response.CompanyEventResponse;
+import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyEventType;
 import wonit.chainone.backend.domain.company.exception.LoanMonitoringErrorCode;
 import wonit.chainone.backend.domain.company.service.AlertActionService;
@@ -70,6 +71,19 @@ class EmployeeLoanMonitoringControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result[0].eventType").value("CREDIT_RATING_DOWNGRADED"))
                 .andExpect(jsonPath("$.result[0].employeeName").value("이도윤"));
+    }
+
+    @Test
+    void employeeCanSearchEventCompanies() throws Exception {
+        when(eventService.searchCompanies(eq("청운"), any(Jwt.class))).thenReturn(
+                List.of(new CounterpartyResponse(3L, "청운테크(주)", "124-81-20011")));
+
+        mockMvc.perform(get("/api/v1/employees/company-events/companies").param("keyword", "청운")
+                        .header("Authorization", bearer("EMPLOYEE", "REVIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result[0].companyId").value(3))
+                .andExpect(jsonPath("$.result[0].companyName").value("청운테크(주)"))
+                .andExpect(jsonPath("$.result[0].businessNo").value("124-81-20011"));
     }
 
     @Test
