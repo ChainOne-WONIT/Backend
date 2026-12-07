@@ -44,6 +44,10 @@ class LogRepositoryTest {
         Long middle = save(me, null, LocalDateTime.of(2026, 11, 20, 9, 0));
         Long latest = save(me, company, LocalDateTime.of(2026, 11, 21, 14, 3));
         save(other, company, LocalDateTime.of(2026, 11, 22, 9, 0));
+        // 알림 읽음 기록은 내 처리 기록에 나오지 않는다
+        Log read = Log.builder().actionType(LogActionType.READ_MESSAGE).outcome(LogOutcome.SUCCESS)
+                .reason("overdue-3").targetId(3L).employee(me).build();
+        entityManager.persist(read);
         entityManager.flush();
         entityManager.clear();
 
