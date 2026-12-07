@@ -25,7 +25,9 @@ public record OrderDetailResponse(
         LocalDateTime receivedAt,
         LocalDateTime paidAt,
         LocalDateTime completedAt,
-        List<HistoryEntry> history
+        List<HistoryEntry> history,
+        /** 대금 입금 상태: PENDING 확인 전 · RECEIVED 입금 확인 · NOT_RECEIVED 미입금 신고 (지급 등록 전이면 null) */
+        String receiptStatus
 ) {
     public record HistoryEntry(LocalDateTime date, String action, String actor) {
     }

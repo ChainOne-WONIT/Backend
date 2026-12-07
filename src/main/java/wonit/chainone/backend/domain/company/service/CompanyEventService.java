@@ -11,10 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.dto.request.CompanyEventRequest;
 import wonit.chainone.backend.domain.company.dto.response.CompanyEventResponse;
+import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CompanyEvent;
 import wonit.chainone.backend.domain.company.enums.CompanyEventType;
+import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.exception.LoanMonitoringErrorCode;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyEventRepository;
@@ -35,6 +37,8 @@ public class CompanyEventService {
     static final BigDecimal ALERT_STAGE_SCORE = new BigDecimal("60");
     static final BigDecimal EVENT_WEIGHT = new BigDecimal("30");
     static final BigDecimal MAX_SCORE = new BigDecimal("100");
+    // 이벤트 등록 화면의 기업 검색 결과 최대 개수
+    static final int COMPANY_SEARCH_LIMIT = 20;
 
     private final CompanyEventRepository eventRepository;
     private final CompanyRepository companyRepository;
@@ -46,6 +50,16 @@ public class CompanyEventService {
         employeeResolver.require(jwt);
         String keyword = companyName == null || companyName.isBlank() ? null : companyName.trim();
         return eventRepository.search(keyword).stream().map(CompanyEventResponse::from).toList();
+    }
+
+    /** 이벤트를 등록할 기업 검색: 가입 승인된 기업 중 기업명 또는 사업자번호 일부로 (최대 20곳) */
+    public List<CounterpartyResponse> searchCompanies(String keyword, Jwt jwt) {
+        employeeResolver.require(jwt);
+        String query = keyword == null ? "" : keyword.trim();
+        // 숫자·하이픈만 입력하면 사업자번호로도 찾는다 (하이픈은 무시)
+        String digits = query.matches("[0-9-]+") ? query.replace("-", "") : "";
+        return companyRepository.searchEventTargets(CompanyStatus.APPROVED, query, digits,
+                PageRequest.of(0, COMPANY_SEARCH_LIMIT));
     }
 
     @Transactional

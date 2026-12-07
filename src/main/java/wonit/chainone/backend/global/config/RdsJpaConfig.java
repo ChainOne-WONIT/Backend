@@ -18,6 +18,7 @@ import wonit.chainone.backend.domain.account.entity.Account;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CompanyEvent;
+import wonit.chainone.backend.domain.account.repository.AccountRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.ApplicationConsent;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
@@ -38,7 +39,8 @@ import wonit.chainone.backend.domain.term.repository.TermRepository;
 @Configuration(proxyBeanMethods = false)
 @EnableJpaRepositories(
         basePackageClasses = {CompanyRepository.class, LimitApplicationRepository.class,
-                EmployeeRepository.class, LoanRepository.class, LogRepository.class, TermRepository.class},
+                EmployeeRepository.class, LoanRepository.class, LogRepository.class, TermRepository.class,
+                AccountRepository.class},
         entityManagerFactoryRef = "rdsEntityManagerFactory",
         transactionManagerRef = "rdsTransactionManager")
 public class RdsJpaConfig {

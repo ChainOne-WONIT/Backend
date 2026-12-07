@@ -23,6 +23,7 @@ import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
+import wonit.chainone.backend.domain.credit.enums.ReviewStatusGroup;
 import wonit.chainone.backend.domain.loan.repository.LoanRepaymentRepository;
 import wonit.chainone.backend.domain.loan.repository.LoanRepository;
 import wonit.chainone.backend.domain.log.repository.LogRepository;
@@ -104,10 +105,12 @@ class ReviewRepositoryTest {
 
         LocalDateTime from = LocalDate.now().minusDays(1).atStartOfDay();
         LocalDateTime until = LocalDate.now().plusDays(1).atStartOfDay();
-        var page = applications.search(from, until, "신청", LimitApplicationStatus.REVIEWING,
+        var page = applications.search(from, until, "신청", ReviewStatusGroup.PENDING.statuses(),
                 PageRequest.of(0, 20));
 
         assertEquals(1, page.getTotalElements());
+        assertEquals(0, applications.search(from, until, "신청", ReviewStatusGroup.DONE.statuses(),
+                PageRequest.of(0, 20)).getTotalElements());
         assertTrue(applicationNumber.startsWith("LA-"));
         assertEquals(35, applicationNumber.length());
         assertEquals(applicationNumber, page.getContent().getFirst().getApplicationNumber());

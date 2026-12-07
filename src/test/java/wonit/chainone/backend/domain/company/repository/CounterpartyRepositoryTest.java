@@ -93,6 +93,27 @@ class CounterpartyRepositoryTest {
         }
     }
 
+    @Test
+    void searchesEventTargetsByNameOrBusinessNumberAmongApprovedCompanies() {
+        var target = save("이벤트정밀", CompanyStatus.APPROVED, null, "319-86-77001");
+        var pending = save("이벤트정밀-pending", CompanyStatus.PENDING);
+        var rejected = save("이벤트정밀-rejected", CompanyStatus.REJECTED);
+        var page = org.springframework.data.domain.PageRequest.of(0, 20);
+        for (String[] q : new String[][] {{"이벤트정밀", ""}, {"", "8677"}, {"", ""}}) {
+            assertThat(companies.searchEventTargets(CompanyStatus.APPROVED, q[0], q[1], page))
+                    .extracting(CounterpartyResponse::companyId).contains(target.getId())
+                    .doesNotContain(pending.getId(), rejected.getId());
+        }
+        assertThat(companies.searchEventTargets(CompanyStatus.APPROVED, "이벤트정밀", "", page))
+                .extracting(CounterpartyResponse::businessNo).contains("319-86-77001");
+        for (String q : java.util.List.of("없는기업", "%", "_")) {
+            assertThat(companies.searchEventTargets(CompanyStatus.APPROVED, q, "", page))
+                    .extracting(CounterpartyResponse::companyId).doesNotContain(target.getId());
+        }
+        assertThat(companies.searchEventTargets(CompanyStatus.APPROVED, "", "",
+                org.springframework.data.domain.PageRequest.of(0, 1))).hasSize(1);
+    }
+
     private Company save(String name, CompanyStatus status, Industry industry, String businessNumber) {
         return companies.save(Company.builder().companyName(name).loginId("test-counterparty-" + name)
                 .industry(industry).businessNumber(businessNumber).password("unused").status(status).build());

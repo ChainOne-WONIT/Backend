@@ -20,7 +20,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import wonit.chainone.backend.domain.account.repository.AccountRepository;
 import wonit.chainone.backend.domain.company.dto.request.CompanySignupRequest;
+import wonit.chainone.backend.domain.company.dto.request.SignupPayoutAccount;
 import wonit.chainone.backend.domain.company.dto.request.TermConsentRequest;
 import wonit.chainone.backend.domain.company.dto.request.SignupNotificationPreferences;
 import wonit.chainone.backend.domain.company.entity.Company;
@@ -40,6 +42,7 @@ class CompanySignupServiceTest {
     @Mock TermRepository termRepository;
     @Mock CompanyTermRepository companyTermRepository;
     @Mock PasswordEncoder passwordEncoder;
+    @Mock AccountRepository accountRepository;
     @InjectMocks CompanySignupService service;
 
     @Test
@@ -88,6 +91,19 @@ class CompanySignupServiceTest {
             return !iterator.hasNext() && first.getAgreed() && !second.getAgreed()
                     && first.getCompany() == company;
         }));
+        verify(accountRepository).save(argThat(account -> "020".equals(account.getBankCode())
+                && "1005-301-999999".equals(account.getAccountCode()) && account.getCompany() == company));
+    }
+
+    @Test
+    void payoutAccountUsedByAnotherCompanyIsRejectedBeforeSaving() {
+        when(accountRepository.existsByBankCodeAndAccountCode("020", "1005-301-999999")).thenReturn(true);
+
+        GeneralException error = assertThrows(GeneralException.class,
+                () -> service.signup(request(List.of(new TermConsentRequest(1L, true)))));
+
+        assertEquals(CompanySignupErrorCode.PAYOUT_ACCOUNT_ALREADY_USED, error.getErrorCode());
+        verify(companyRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -114,7 +130,7 @@ class CompanySignupServiceTest {
         CompanySignupRequest mismatched = new CompanySignupRequest("1234567890", "company1", "secret",
                 "different", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
                 "담당자", null, "01012345678", "contact@example.com", preferences(),
-                List.of(new TermConsentRequest(1L, true)));
+                List.of(new TermConsentRequest(1L, true)), payout());
 
         GeneralException error = assertThrows(GeneralException.class, () -> service.signup(mismatched));
 
@@ -137,7 +153,7 @@ class CompanySignupServiceTest {
         CompanySignupRequest formatted = new CompanySignupRequest("123-45-67890", "company1", "secret",
                 "secret", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
                 "담당자", null, "01012345678", "contact@example.com", preferences(),
-                List.of(new TermConsentRequest(1L, true)));
+                List.of(new TermConsentRequest(1L, true)), payout());
         when(companyRepository.existsByBusinessNumber("1234567890")).thenReturn(true);
 
         GeneralException error = assertThrows(GeneralException.class, () -> service.signup(formatted));
@@ -203,7 +219,11 @@ class CompanySignupServiceTest {
     private CompanySignupRequest request(List<TermConsentRequest> consents) {
         return new CompanySignupRequest("1234567890", "company1", "secret", "secret", "테스트 기업",
                 "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호", "담당자", null,
-                "01012345678", "contact@example.com", preferences(), consents);
+                "01012345678", "contact@example.com", preferences(), consents, payout());
+    }
+
+    private SignupPayoutAccount payout() {
+        return new SignupPayoutAccount("020", "1005-301-999999");
     }
 
     private SignupNotificationPreferences preferences() {

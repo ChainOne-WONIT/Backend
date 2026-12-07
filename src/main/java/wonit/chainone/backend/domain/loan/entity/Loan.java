@@ -76,10 +76,9 @@ public class Loan extends BaseEntity {
             throw new IllegalArgumentException("Order and credit limit are required");
         }
         var application = creditLimit.getLimitApplication();
-        if (order.getId() == null
-                || !Objects.equals(order.getSupplierId(), application.getSupplierCompany().getId())
-                || !Objects.equals(order.getBuyerId(), application.getBuyerCompany().getId())) {
-            throw new IllegalArgumentException("Order parties must match the credit limit");
+        // 한도는 기업 하나에 하나: 발주처(구매 기업)와 관계없이 그 기업이 받은 발주면 된다
+        if (order.getId() == null || !Objects.equals(order.getSupplierId(), application.getSupplierCompany().getId())) {
+            throw new IllegalArgumentException("Order supplier must own the credit limit");
         }
         this.loanAmount = loanAmount;
         this.loanExecutionDate = loanExecutionDate;
@@ -101,6 +100,35 @@ public class Loan extends BaseEntity {
         this.employee = reviewer;
         this.reviewStatus = LoanReviewStatus.REJECTED;
         this.reviewReason = reason;
+    }
+
+    // 승인 대기 중인 신청을 사유와 함께 보류한다. 보류한 대출도 나중에 승인할 수 있다
+    public void hold(Employee reviewer, String reason) {
+        if (status != LoanStatus.REQUESTED || reviewStatus != LoanReviewStatus.PENDING) {
+            throw new IllegalStateException("Only requested loans can be held");
+        }
+        this.employee = reviewer;
+        this.status = LoanStatus.HOLD;
+        this.reviewReason = reason;
+    }
+
+    // 실행 중인 대출에 금액을 더 빌린다. 한도 차감은 호출하는 쪽에서 한다
+    public void increase(BigDecimal amount) {
+        if (status != LoanStatus.EXECUTED) {
+            throw new IllegalStateException("Only executed loans can be increased");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+        this.loanAmount = loanAmount.add(amount);
+    }
+
+    // 발주 대금이 입금되면 그 대금으로 대출을 갚는다
+    public void repay() {
+        if (status != LoanStatus.EXECUTED && status != LoanStatus.OVERDUE) {
+            throw new IllegalStateException("Only executed or overdue loans can be repaid");
+        }
+        this.status = LoanStatus.REPAID;
     }
 
     // 승인 대기·보류 중인 대출인지

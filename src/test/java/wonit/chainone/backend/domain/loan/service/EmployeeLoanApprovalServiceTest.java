@@ -53,6 +53,7 @@ class EmployeeLoanApprovalServiceTest {
     @Mock EmployeeRepository employees;
     @Mock OrderRepository orders;
     @Mock CompanyRepository companies;
+    @Mock wonit.chainone.backend.domain.loan.repository.EmployeeLoanQueryRepository loanQuery;
 
     EmployeeLoanApprovalService service;
     Employee reviewer;
@@ -62,7 +63,7 @@ class EmployeeLoanApprovalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmployeeLoanApprovalService(loans, logs, employees, orders, companies);
+        service = new EmployeeLoanApprovalService(loans, logs, employees, orders, companies, loanQuery);
         reviewer = Employee.builder().employeeNumber("E7").name("이도윤").role(EmployeeRole.REVIEWER).build();
         ReflectionTestUtils.setField(reviewer, "id", 7L);
         supplier = company(3L, "청운테크(주)");

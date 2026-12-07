@@ -76,6 +76,23 @@ class CompanyEventServiceTest {
     }
 
     @Test
+    void searchCompaniesTrimsKeywordAndUsesDigitsOnlyForNumberInput() {
+        when(employeeResolver.require(jwt)).thenReturn(reviewer);
+
+        service.searchCompanies("  청운 ", jwt);
+        verify(companies).searchEventTargets(eq(wonit.chainone.backend.domain.company.enums.CompanyStatus.APPROVED),
+                eq("청운"), eq(""), any(Pageable.class));
+
+        service.searchCompanies("124-81", jwt);
+        verify(companies).searchEventTargets(eq(wonit.chainone.backend.domain.company.enums.CompanyStatus.APPROVED),
+                eq("124-81"), eq("12481"), any(Pageable.class));
+
+        service.searchCompanies(null, jwt);
+        verify(companies).searchEventTargets(eq(wonit.chainone.backend.domain.company.enums.CompanyStatus.APPROVED),
+                eq(""), eq(""), any(Pageable.class));
+    }
+
+    @Test
     void scoredEventAddsWeightToActiveAlertAndWritesLog() {
         stubRegister();
         Alert alert = Alert.builder().company(company).totalScore(new BigDecimal("45")).reasons("대금 지연").build();

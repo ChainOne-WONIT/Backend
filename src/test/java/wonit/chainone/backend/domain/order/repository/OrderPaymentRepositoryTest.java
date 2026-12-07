@@ -36,7 +36,8 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
-@Import({OrderPaymentService.class, OrderDeliveryRepositoryTest.TestClock.class,
+@Import({OrderPaymentService.class, wonit.chainone.backend.domain.loan.service.LoanAutoRepaymentService.class,
+        OrderDeliveryRepositoryTest.TestClock.class,
         wonit.chainone.backend.TestTradeTransactionConfig.class})
 class OrderPaymentRepositoryTest {
     @Autowired OrderRepository orders;
@@ -82,24 +83,27 @@ class OrderPaymentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(LoanStatus.class)
-    void unrepaidLoansBlockCompletionAndExistingRepaidLoansArePreserved(LoanStatus loanStatus) {
+    void confirmingPaymentRepaysRunningLoansFromThePayment(LoanStatus loanStatus) {
         var registration = service.registerPayment(buyer.getId(), order.getId());
         Loan loan = saveLoan(loanStatus);
         BigDecimal usedBefore = loan.getCreditLimit().getUsedAmount();
-        if (loanStatus == LoanStatus.REPAID) {
-            assertThat(service.confirmPayment(supplier.getId(), order.getId()).loan()).isNull();
+        boolean running = loanStatus == LoanStatus.EXECUTED || loanStatus == LoanStatus.OVERDUE;
+        var result = service.confirmPayment(supplier.getId(), order.getId());
+        assertThat(order.getOrderStatus()).isEqualTo("COMPLETED");
+        assertThat(payments.findById(registration.orderPaymentId()).orElseThrow().getReceiptStatus())
+                .isEqualTo(ReceiptStatus.RECEIVED);
+        if (running) {
+            assertThat(result.loan().loanId()).isEqualTo(loan.getId());
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.REPAID);
+            assertThat(loan.getCreditLimit().getUsedAmount())
+                    .isEqualByComparingTo(usedBefore.subtract(loan.getLoanAmount().min(usedBefore)));
+            assertThat(entityManager.createQuery("select count(r) from LoanRepayment r", Long.class).getSingleResult()).isOne();
         } else {
-            assertThatThrownBy(() -> service.confirmPayment(supplier.getId(), order.getId()))
-                    .isInstanceOfSatisfying(GeneralException.class, exception ->
-                            assertThat(exception.getErrorCode().getCode()).isEqualTo("LOAN_REPAYMENT_NOT_READY"));
-            assertThat(order.getOrderStatus()).isEqualTo("PAID");
-            assertThat(payments.findById(registration.orderPaymentId()).orElseThrow().getReceiptStatus())
-                    .isEqualTo(ReceiptStatus.PENDING);
-            assertThat(order.getFullyPaidAt()).isNull();
+            assertThat(result.loan()).isNull();
+            assertThat(loan.getStatus()).isEqualTo(loanStatus);
+            assertThat(loan.getCreditLimit().getUsedAmount()).isEqualByComparingTo(usedBefore);
+            assertThat(entityManager.createQuery("select count(r) from LoanRepayment r", Long.class).getSingleResult()).isZero();
         }
-        assertThat(loan.getStatus()).isEqualTo(loanStatus);
-        assertThat(loan.getCreditLimit().getUsedAmount()).isEqualByComparingTo(usedBefore);
-        assertThat(entityManager.createQuery("select count(r) from LoanRepayment r", Long.class).getSingleResult()).isZero();
     }
 
     private Loan saveLoan(LoanStatus status) {

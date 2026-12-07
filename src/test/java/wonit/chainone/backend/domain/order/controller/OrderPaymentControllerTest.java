@@ -51,7 +51,7 @@ class OrderPaymentControllerTest {
     @Autowired JwtEncoder jwtEncoder;
     @MockitoBean OrderRepository orders;
     @MockitoBean OrderPaymentRepository payments;
-    @MockitoBean LoanRepository loans;
+    @MockitoBean wonit.chainone.backend.domain.loan.service.LoanAutoRepaymentService loans;
     @MockitoBean OrderQueryService queries;
     @MockitoBean OrderRegistrationService registration;
     @MockitoBean OrderAcceptanceService acceptance;
@@ -112,17 +112,18 @@ class OrderPaymentControllerTest {
     }
 
     @Test
-    void activeLoanRequiresRepaymentIntegrationBeforeCompletion() throws Exception {
+    void runningLoanIsRepaidFromThePaymentOnConfirmation() throws Exception {
         OrderPayment payment = paidOrder();
-        when(loans.existsByOrderIdAndStatusNot(10L, LoanStatus.REPAID)).thenReturn(true);
+        when(loans.repay(any(), any())).thenReturn(
+                new wonit.chainone.backend.domain.order.dto.response.PaymentConfirmationResponse.RepaidLoan(
+                        7L, "REPAID", new BigDecimal("800")));
         mockMvc.perform(post(PATH + "/confirm").header("Authorization", token("COMPANY", 2, 300)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LOAN_REPAYMENT_NOT_READY"));
-        assertThat(order.getOrderStatus()).isEqualTo("PAID");
-        assertThat(payment.getReceiptStatus()).isEqualTo(ReceiptStatus.PENDING);
-        assertThat(payment.getReceivedAt()).isNull();
-        assertThat(order.getFullyPaidAt()).isNull();
-        mockMvc.perform(post(PATH + "/not-received").header("Authorization", token("COMPANY", 2, 300)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.orderStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.result.loan.loanId").value(7))
+                .andExpect(jsonPath("$.result.loan.status").value("REPAID"));
+        verify(loans).repay(payment, payment.getReceivedAt());
+        assertThat(payment.getReceiptStatus()).isEqualTo(ReceiptStatus.RECEIVED);
     }
 
     @ParameterizedTest
