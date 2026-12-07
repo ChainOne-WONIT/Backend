@@ -14,6 +14,7 @@ import wonit.chainone.backend.global.common.BaseEntity;
 @Getter
 @Entity
 @Table(name = "log")
+@EntityListeners(LogMetricsListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Log extends BaseEntity {
     @Id

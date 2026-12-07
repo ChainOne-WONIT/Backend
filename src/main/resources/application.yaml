@@ -12,6 +12,26 @@ spring:
       # 메타 테이블(BATCH_*)은 RDS에 schema-mysql.sql로 미리 만들어 둡니다.
       initialize-schema: never
 
+# 모니터링 (Prometheus + Grafana)
+# 지표는 관리용 포트(기본 8081)로만 내보냅니다. 이 포트는 외부에 열지 말고 Prometheus만 접근하게 합니다.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # API 응답 시간 p95·p99를 Grafana에서 계산할 수 있게 구간(histogram)을 같이 내보냅니다.
+      percentiles-histogram:
+        http.server.requests: true
+
 app:
   datasource:
     rds:

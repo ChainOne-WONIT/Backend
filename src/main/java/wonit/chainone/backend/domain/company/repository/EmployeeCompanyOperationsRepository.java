@@ -12,6 +12,8 @@ import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSumma
 import wonit.chainone.backend.domain.company.dto.response.SignupApplicationSummaryResponse.OptionalConsents;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
+import wonit.chainone.backend.domain.log.enums.LogOutcome;
+import wonit.chainone.backend.global.monitoring.EmployeeActionMetrics;
 
 @Repository
 @RequiredArgsConstructor
@@ -69,6 +71,7 @@ public class EmployeeCompanyOperationsRepository {
                 .param("companyId", companyId)
                 .param("employeeId", employeeId)
                 .update();
+        EmployeeActionMetrics.record(actionType, LogOutcome.SUCCESS);
     }
 
     public Optional<String> findEmployeeName(long employeeId) {
