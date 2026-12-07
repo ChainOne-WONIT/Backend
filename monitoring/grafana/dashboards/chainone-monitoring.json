@@ -49,8 +49,8 @@
           "type": "mysql",
           "uid": "chainone-logdb"
         },
-        "query": "SELECT id AS __value, name AS __text FROM employee ORDER BY name",
-        "definition": "SELECT id AS __value, name AS __text FROM employee ORDER BY name",
+        "query": "SELECT id AS __value, CONCAT(name, ' (', employee_no, ')') AS __text FROM employee ORDER BY name, employee_no",
+        "definition": "SELECT id AS __value, CONCAT(name, ' (', employee_no, ')') AS __text FROM employee ORDER BY name, employee_no",
         "multi": true,
         "includeAll": true,
         "current": {

@@ -34,6 +34,9 @@ services:
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
+    # Linux Docker에서 LOG_DB_HOST=host.docker.internal 을 쓰려면 필요 (Docker Desktop은 기본 제공)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - prometheus
     restart: unless-stopped
