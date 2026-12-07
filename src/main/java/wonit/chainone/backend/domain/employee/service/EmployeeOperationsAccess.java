@@ -13,7 +13,8 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 public class EmployeeOperationsAccess {
     private final JdbcClient jdbcClient;
 
-    public void requireAdmin(Jwt jwt) {
+    /** 운영(ADMIN) 직원인지 확인하고 직원 ID를 돌려준다. */
+    public long requireAdmin(Jwt jwt) {
         if (jwt == null || !"EMPLOYEE".equals(jwt.getClaimAsString("accountType"))
                 || !"ADMIN".equals(jwt.getClaimAsString("role"))) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
@@ -35,5 +36,6 @@ public class EmployeeOperationsAccess {
         if (role.filter(EmployeeRole.ADMIN.name()::equals).isEmpty()) {
             throw new GeneralException(AuthErrorCode.ACCESS_DENIED);
         }
+        return employeeId;
     }
 }

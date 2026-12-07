@@ -82,7 +82,10 @@ class EmployeeOperationsIntegrationTest {
                   (19, '9876543210', 'alpha_pending', 'Alpha 일반', '대표', '제조', '2026-11-26 10:00:00',
                    'PENDING', null, null, '안산')
                 """).update();
-        jdbcClient.sql("insert into term values (30, '금융 약관', true, null), (31, '이전 약관', false, null)").update();
+        jdbcClient.sql("""
+                insert into term values
+                  (30, '금융 약관', true, null, 'FINANCIAL_INFO'), (31, '이전 약관', false, null, 'CREDIT_INFO')
+                """).update();
         jdbcClient.sql("insert into company_term values (1, 12, 30, true), (2, 12, 31, false)").update();
         jdbcClient.sql("""
                 insert into log
@@ -94,7 +97,7 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
-    void listsSignupFieldsWithoutInferringDecisionsOrConsents() throws Exception {
+    void listsSignupFieldsWithConsentsButIgnoresNonSignupLogs() throws Exception {
         mvc.perform(get(SIGNUPS).param("status", " PENDING,APPROVED ").param("companyName", " alpha% ")
                         .header("Authorization", admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("COMMON2000"))
@@ -102,9 +105,8 @@ class EmployeeOperationsIntegrationTest {
                 .andExpect(jsonPath("$.result[0].companyId").value(12))
                 .andExpect(jsonPath("$.result[0].businessNo").value("1234567890"))
                 .andExpect(jsonPath("$.result[0].status").value("APPROVED"))
-                .andExpect(jsonPath("$.result[0].optionalConsents.financialInfo").hasJsonPath())
-                .andExpect(jsonPath("$.result[0].optionalConsents.financialInfo").value((Object) null))
-                .andExpect(jsonPath("$.result[0].optionalConsents.creditInfo").value((Object) null))
+                .andExpect(jsonPath("$.result[0].optionalConsents.financialInfo").value(true))
+                .andExpect(jsonPath("$.result[0].optionalConsents.creditInfo").value(false))
                 .andExpect(jsonPath("$.result[0].decidedAt").value((Object) null))
                 .andExpect(jsonPath("$.result[0].decidedBy").value((Object) null))
                 .andExpect(jsonPath("$.result[0].rejectReason").value((Object) null))
@@ -134,11 +136,11 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
-    void approvesOnlyPendingCompaniesAndLeavesDecisionHistoryEmpty() throws Exception {
+    void approvesOnlyPendingCompaniesAndRecordsTheDecision() throws Exception {
         mvc.perform(post("/api/v1/employees/companies/19/approve").header("Authorization", admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("APPROVED"))
-                .andExpect(jsonPath("$.result.decidedAt").value((Object) null))
-                .andExpect(jsonPath("$.result.decidedBy").value((Object) null));
+                .andExpect(jsonPath("$.result.decidedAt").isNotEmpty())
+                .andExpect(jsonPath("$.result.decidedBy").value("운영자"));
         mvc.perform(post("/api/v1/employees/companies/19/reject").header("Authorization", admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"중복 신청\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SIGNUP_STATUS_CONFLICT"));
@@ -146,7 +148,19 @@ class EmployeeOperationsIntegrationTest {
                 .andExpect(status().isNotFound());
         assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isEqualTo("APPROVED");
-        assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbcClient.sql("""
+                select action_type || ':' || target_id || ':' || company_id || ':' || employee_id
+                from log where id not in (55, 56)
+                """).query(String.class).list()).containsExactly("SIGNUP_APPROVE:19:19:1");
+        mvc.perform(get(SIGNUPS).param("companyName", "Alpha 일반").header("Authorization", admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result[0].decidedAt").isNotEmpty())
+                .andExpect(jsonPath("$.result[0].decidedBy").value("운영자"))
+                .andExpect(jsonPath("$.result[0].rejectReason").value((Object) null));
+        mvc.perform(get(LOGS).param("actionType", "SIGNUP_APPROVE").header("Authorization", admin()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.length()").value(1))
+                .andExpect(jsonPath("$.result[0].content").value("가입 승인"))
+                .andExpect(jsonPath("$.result[0].target").value("19 Alpha 일반"));
     }
 
     @Test
@@ -170,11 +184,11 @@ class EmployeeOperationsIntegrationTest {
         }
         assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isIn("APPROVED", "REJECTED");
-        assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(3);
     }
 
     @Test
-    void validatesButDoesNotStoreRejectionReason() throws Exception {
+    void validatesAndStoresRejectionReason() throws Exception {
         String path = "/api/v1/employees/companies/19/reject";
         mvc.perform(post(path).header("Authorization", admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" \"}"))
@@ -182,12 +196,17 @@ class EmployeeOperationsIntegrationTest {
         mvc.perform(post(path).header("Authorization", admin())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"등록 정보 불일치\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("REJECTED"))
-                .andExpect(jsonPath("$.result.decidedAt").value((Object) null))
-                .andExpect(jsonPath("$.result.decidedBy").value((Object) null))
-                .andExpect(jsonPath("$.result.rejectReason").value((Object) null));
+                .andExpect(jsonPath("$.result.decidedAt").isNotEmpty())
+                .andExpect(jsonPath("$.result.decidedBy").value("운영자"))
+                .andExpect(jsonPath("$.result.rejectReason").value("등록 정보 불일치"));
         assertThat(jdbcClient.sql("select status from company where id = 19").query(String.class).single())
                 .isEqualTo("REJECTED");
-        assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbcClient.sql("select count(*) from log").query(Integer.class).single()).isEqualTo(3);
+        mvc.perform(get(SIGNUPS).param("status", "REJECTED").header("Authorization", admin()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.length()").value(1))
+                .andExpect(jsonPath("$.result[0].companyId").value(19))
+                .andExpect(jsonPath("$.result[0].decidedBy").value("운영자"))
+                .andExpect(jsonPath("$.result[0].rejectReason").value("등록 정보 불일치"));
     }
 
     @Test
@@ -330,12 +349,18 @@ class EmployeeOperationsIntegrationTest {
             jdbc.execute("create table employee (id bigint primary key, name varchar(60), role varchar(20))");
             jdbc.execute("""
                     create table log (
-                        id bigint primary key, created_at timestamp, action_type varchar(30),
+                        id bigint auto_increment primary key, created_at timestamp, updated_at timestamp,
+                        action_type varchar(30),
                         outcome varchar(30), reason varchar(255), target_id bigint, request_id varchar(80),
                         company_id bigint references company(id), employee_id bigint references employee(id)
                     )
                     """);
-            jdbc.execute("create table term (id bigint primary key, term_title varchar(100), is_active boolean, is_required boolean)");
+            jdbc.execute("""
+                    create table term (
+                        id bigint primary key, term_title varchar(100), is_active boolean, is_required boolean,
+                        term_type varchar(30)
+                    )
+                    """);
             jdbc.execute("""
                     create table company_term (
                         id bigint primary key, company_id bigint references company(id),
