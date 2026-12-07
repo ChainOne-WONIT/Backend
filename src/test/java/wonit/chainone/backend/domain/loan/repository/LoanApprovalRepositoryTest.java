@@ -61,8 +61,8 @@ class LoanApprovalRepositoryTest {
         entityManager.clear();
 
         Loan found = loans.findForApproval(loan.getId()).orElseThrow();
-        assertEquals("청운테크(주)", found.getOrder().getSupplier().getCompanyName());
-        assertEquals(LocalDate.of(2027, 1, 5), found.getOrder().getDeliveryDueDate());
+        assertEquals(order.getId(), found.getOrderId());
+        assertEquals(LocalDate.of(2027, 1, 5), order.getDeliveryDueDate());
         found.getCreditLimit().reserve(found.getLoanAmount());
         found.approveAndExecute(entityManager.find(Employee.class, reviewer.getId()), LocalDate.now(),
                 LocalDate.of(2027, 3, 6));

@@ -16,6 +16,8 @@ public record ReviewApplicationSummary(
         LimitApplicationStatus status,
         BigDecimal approvedAmount,
         LocalDate endDate,
-        String excludeReason
+        String excludeReason,
+        /** NEW 신규 심사 · RE 재심사 (이미 최종 승인을 받은 업체가 다시 신청) */
+        String reviewKind
 ) {
 }

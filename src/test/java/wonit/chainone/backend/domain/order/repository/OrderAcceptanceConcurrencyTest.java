@@ -30,7 +30,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
-@Import(OrderAcceptanceService.class)
+@Import({OrderAcceptanceService.class, wonit.chainone.backend.TestTradeTransactionConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class OrderAcceptanceConcurrencyTest {
     @Autowired OrderRepository orders;

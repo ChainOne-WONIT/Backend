@@ -2,6 +2,8 @@ package wonit.chainone.backend.domain.loan.repository;
 
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +15,8 @@ import wonit.chainone.backend.domain.loan.enums.LoanStatus;
 
 public interface LoanRepository extends JpaRepository<Loan, Long> {
     boolean existsByOrderIdAndStatusNot(Long orderId, LoanStatus status);
+
+    List<Loan> findByOrderIdAndStatusIn(Long orderId, Collection<LoanStatus> statuses);
 
     long countByReviewStatus(LoanReviewStatus reviewStatus);
 
@@ -34,13 +38,42 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
             """)
     BigDecimal sumExecutedPrincipal();
 
+    // 거절할 대출을 잠그고 대출 받은 기업까지 읽는다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select l from Loan l
+            where l.id = :loanId
+            """)
+    Optional<Loan> findForReview(@Param("loanId") Long loanId);
+
     // 승인할 대출과 그 한도 행을 함께 잠근다 (동시 승인·한도 초과 방지)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select l from Loan l
-            join fetch l.order o join fetch o.supplier
             join fetch l.creditLimit
             where l.id = :loanId
             """)
     Optional<Loan> findForApproval(@Param("loanId") Long loanId);
+
+    /**
+     * 대출 목록을 최근 신청 순으로 조회합니다.
+     * 발주는 trade DB에 있으므로 신청 기업(발주의 수주 기업) 조건은 서비스에서 거릅니다.
+     */
+    @Query("""
+            SELECT loan FROM Loan loan
+            WHERE loan.status IN :statuses
+            ORDER BY loan.createdAt DESC, loan.id DESC
+            """)
+    List<Loan> search(@Param("statuses") Collection<LoanStatus> statuses);
+
+    /** 대출 상세에 필요한 한도·계좌·처리 직원을 함께 조회합니다. 발주는 trade DB에서 따로 읽습니다. */
+    @Query("""
+            SELECT loan FROM Loan loan
+            JOIN FETCH loan.creditLimit creditLimit
+            JOIN FETCH creditLimit.limitApplication application
+            JOIN FETCH application.account
+            LEFT JOIN FETCH loan.employee
+            WHERE loan.id = :loanId
+            """)
+    Optional<Loan> findDetailById(@Param("loanId") Long loanId);
 }

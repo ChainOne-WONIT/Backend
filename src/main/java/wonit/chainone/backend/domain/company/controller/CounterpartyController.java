@@ -14,6 +14,7 @@ import wonit.chainone.backend.domain.company.dto.response.PublicCompanyResponse;
 import wonit.chainone.backend.domain.company.dto.response.PublicCompanyDetailResponse;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.global.apiPayload.ApiResponse;
 import wonit.chainone.backend.global.code.GeneralSuccessCode;
 import wonit.chainone.backend.global.code.GeneralErrorCode;
@@ -24,6 +25,7 @@ import wonit.chainone.backend.global.security.exception.AuthErrorCode;
 @RequiredArgsConstructor
 public class CounterpartyController {
     private final CompanyRepository companyRepository;
+    private final OrderRepository orderRepository;
 
     @Operation(summary = "발주 가능 기업 목록 조회")
     @GetMapping("/api/v1/companies/counterparties")
@@ -46,7 +48,11 @@ public class CounterpartyController {
             @PathVariable("companyId") Long targetId) {
         var detail = companyRepository.findPublicDetail(targetId, companyId(jwt), CompanyStatus.APPROVED)
                 .orElseThrow(() -> new GeneralException(GeneralErrorCode.USER_NOT_FOUND));
-        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(), detail);
+        long viewerId = companyId(jwt);
+        return ApiResponse.onSuccess(GeneralSuccessCode.OK.getMessage(),
+                new PublicCompanyDetailResponse(detail.company(),
+                        orderRepository.countByBuyerIdAndSupplierId(targetId, viewerId),
+                        orderRepository.countByBuyerIdAndSupplierId(viewerId, targetId)));
     }
 
     private long companyId(Jwt jwt) {

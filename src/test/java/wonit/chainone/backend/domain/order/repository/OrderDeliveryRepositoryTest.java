@@ -31,7 +31,8 @@ import wonit.chainone.backend.domain.order.service.OrderDeliveryService;
 @DataJpaTest
 @ContextConfiguration(classes = BackendApplication.class)
 @AutoConfigureTestDatabase(replace = NONE)
-@Import({OrderDeliveryService.class, OrderDeliveryRepositoryTest.TestClock.class})
+@Import({OrderDeliveryService.class, OrderDeliveryRepositoryTest.TestClock.class,
+        wonit.chainone.backend.TestTradeTransactionConfig.class})
 class OrderDeliveryRepositoryTest {
     @Autowired OrderRepository orders;
     @Autowired DeliveryRepository deliveries;

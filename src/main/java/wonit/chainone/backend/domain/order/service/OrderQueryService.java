@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.order.dto.response.OrderDetailResponse;
 import wonit.chainone.backend.domain.order.dto.response.OrderDetailResponse.HistoryEntry;
 import wonit.chainone.backend.domain.order.dto.response.OrderSummaryResponse;
+import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.order.entity.Delivery;
 import wonit.chainone.backend.domain.order.entity.Order;
 import wonit.chainone.backend.domain.order.entity.OrderPayment;
@@ -24,12 +26,13 @@ import wonit.chainone.backend.global.exception.GeneralException;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
 public class OrderQueryService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
     private final OrderRepository orderRepository;
     private final DeliveryRepository deliveryRepository;
     private final OrderPaymentRepository orderPaymentRepository;
+    private final CompanyRepository companyRepository;
 
     public List<OrderSummaryResponse> findOrders(Long companyId, String direction, boolean todo, int page, int size) {
         if (direction != null && !direction.equals("received") && !direction.equals("sent")) {
@@ -55,8 +58,8 @@ public class OrderQueryService {
         OrderSummaryResponse summary = summarize(order, companyId);
         Delivery delivery = deliveryRepository.findFirstByOrderIdOrderByIdDesc(orderId).orElse(null);
         OrderPayment payment = orderPaymentRepository.findFirstByOrderIdOrderByIdDesc(orderId).orElse(null);
-        String buyer = order.getBuyer().getCompanyName();
-        String supplier = order.getSupplier().getCompanyName();
+        String buyer = companyName(order.getBuyerId());
+        String supplier = companyName(order.getSupplierId());
         LocalDateTime deliveredAt = delivery == null ? null : delivery.getRegisteredAt();
         LocalDateTime receivedAt = delivery == null ? null : delivery.getReceiptConfirmedAt();
         LocalDateTime paidAt = payment == null ? null : payment.getRegisteredAt();
@@ -74,16 +77,22 @@ public class OrderQueryService {
                 summary.counterpartyName(), summary.amount(), summary.dueDate(), summary.status(), summary.todo(),
                 buyer, supplier, order.getQuantity(), order.getDeliveryLocation(), order.getExpectedPaymentDate(),
                 delivery == null ? null : delivery.getDeliveryDate(), deliveredAt, receivedAt, paidAt,
-                order.getFullyPaidAt(), List.copyOf(history));
+                order.getFullyPaidAt(), List.copyOf(history),
+                payment == null || payment.getReceiptStatus() == null ? null : payment.getReceiptStatus().name());
     }
 
     private OrderSummaryResponse summarize(Order order, Long companyId) {
-        boolean sent = companyId.equals(order.getBuyer().getId());
+        boolean sent = companyId.equals(order.getBuyerId());
         String status = order.getOrderStatus();
-        String counterparty = sent ? order.getSupplier().getCompanyName() : order.getBuyer().getCompanyName();
+        String counterparty = companyName(sent ? order.getSupplierId() : order.getBuyerId());
         return new OrderSummaryResponse(order.getId(), order.getOrderNumber(), order.getItemName(),
                 sent ? "sent" : "received", counterparty, order.getOrderAmount(), order.getDeliveryDueDate(), status,
                 todoFor(sent, status));
+    }
+
+    private String companyName(Long id) {
+        return companyRepository.findById(id).map(Company::getCompanyName)
+                .orElseThrow(() -> new GeneralException(GeneralErrorCode.USER_NOT_FOUND));
     }
 
     private String todoFor(boolean sent, String status) {

@@ -2,18 +2,22 @@ package wonit.chainone.backend.domain.loan.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.exception.ReviewErrorCode;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
 import wonit.chainone.backend.domain.loan.dto.response.LoanApprovalResponse;
 import wonit.chainone.backend.domain.loan.entity.Loan;
+import wonit.chainone.backend.domain.loan.repository.EmployeeLoanQueryRepository;
 import wonit.chainone.backend.domain.loan.exception.LoanApprovalErrorCode;
 import wonit.chainone.backend.domain.loan.repository.LoanRepository;
+import wonit.chainone.backend.domain.order.repository.OrderRepository;
 import wonit.chainone.backend.domain.log.entity.Log;
 import wonit.chainone.backend.domain.log.enums.LogActionType;
 import wonit.chainone.backend.domain.log.enums.LogOutcome;
@@ -29,6 +33,9 @@ public class EmployeeLoanApprovalService {
     private final LoanRepository loanRepository;
     private final LogRepository logRepository;
     private final EmployeeRepository employeeRepository;
+    private final OrderRepository orderRepository;
+    private final CompanyRepository companyRepository;
+    private final EmployeeLoanQueryRepository loanQueryRepository;
 
     @Transactional
     public LoanApprovalResponse approve(Long loanId, Jwt jwt) {
@@ -44,11 +51,18 @@ public class EmployeeLoanApprovalService {
         if (today.isBefore(creditLimit.getStartDate()) || today.isAfter(creditLimit.getEndDate())) {
             throw new GeneralException(LoanApprovalErrorCode.CREDIT_LIMIT_EXPIRED);
         }
-        BigDecimal remaining = creditLimit.getApprovedAmount().subtract(creditLimit.getUsedAmount());
+        // 한도는 기업 하나에 하나: 잔액 = 승인 한도 − 그 기업의 실행 중(실행·연체) 대출 합계
+        Long supplierId = creditLimit.getLimitApplication().getSupplierCompany().getId();
+        BigDecimal outstanding = loanQueryRepository.sumOutstandingByCompanies(List.of(supplierId)).stream()
+                .findFirst().map(row -> (BigDecimal) row[1]).orElse(BigDecimal.ZERO);
+        BigDecimal remaining = creditLimit.getApprovedAmount()
+                .subtract(outstanding.max(creditLimit.getUsedAmount()));
         if (loan.getLoanAmount().compareTo(remaining) > 0) {
             throw new GeneralException(LoanApprovalErrorCode.CREDIT_LIMIT_INSUFFICIENT);
         }
-        LocalDate dueDate = loan.getOrder().getDeliveryDueDate();
+        var order = orderRepository.findById(loan.getOrderId())
+                .orElseThrow(() -> new IllegalStateException("Loan order not found"));
+        LocalDate dueDate = order.getDeliveryDueDate();
         if (dueDate == null) {
             throw new GeneralException(LoanApprovalErrorCode.DELIVERY_DUE_DATE_MISSING);
         }
@@ -59,7 +73,7 @@ public class EmployeeLoanApprovalService {
                 .actionType(LogActionType.APPROVE)
                 .outcome(LogOutcome.SUCCESS)
                 .targetId(loan.getId())
-                .company(loan.getOrder().getSupplier())
+                .company(companyRepository.findById(order.getSupplierId()).orElseThrow())
                 .employee(employee)
                 .build());
         return new LoanApprovalResponse(loan.getId(), loan.getStatus(), loan.getReviewStatus(),

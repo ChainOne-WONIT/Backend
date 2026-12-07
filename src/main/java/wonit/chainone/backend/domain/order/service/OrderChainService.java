@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,6 +23,7 @@ import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
+import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.employee.service.CurrentEmployeeProvider;
 import wonit.chainone.backend.domain.loan.entity.Loan;
 import wonit.chainone.backend.domain.loan.enums.LoanStatus;
@@ -36,7 +39,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
  * 맨 위 발주(부모가 없거나 부모가 수락되지 않은 발주)부터 끝 발주까지의 갈래마다 체인 하나를 만든다.
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, transactionManager = "tradeTransactionManager")
 @RequiredArgsConstructor
 public class OrderChainService {
     static final String ROOT_TIER = "시작 기업";
@@ -45,6 +48,7 @@ public class OrderChainService {
     private final OrderChainRepository orderChainRepository;
     private final LoanQueryRepository loanQueryRepository;
     private final AlertRepository alertRepository;
+    private final CompanyRepository companyRepository;
     private final CurrentEmployeeProvider currentEmployeeProvider;
 
     public List<OrderChainResponse> chains(List<String> companyNames, String tier, Jwt jwt) {
@@ -55,8 +59,9 @@ public class OrderChainService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
         List<Order> orders = orderChainRepository.findAccepted();
+        Map<Long, Company> companies = companies(orders);
         List<List<Order>> paths = paths(orders).stream()
-                .filter(path -> matches(path, names, tierDepth))
+                .filter(path -> matches(nodeCompanies(path, companies), names, tierDepth))
                 .toList();
         if (paths.isEmpty()) {
             return List.of();
@@ -64,12 +69,12 @@ public class OrderChainService {
 
         Set<Long> orderIds = paths.stream().flatMap(List::stream).map(Order::getId).collect(Collectors.toSet());
         Map<Long, List<Loan>> loansByOrder = loanQueryRepository.findByOrderIds(orderIds).stream()
-                .collect(Collectors.groupingBy(loan -> loan.getOrder().getId()));
+                .collect(Collectors.groupingBy(Loan::getOrderId));
         Map<Long, BigDecimal> repaid = repaidPrincipal(loansByOrder);
-        Map<Long, AlertStage> stages = alertStages(paths);
+        Map<Long, AlertStage> stages = alertStages(paths, companies);
 
         return paths.stream()
-                .map(path -> toResponse(path, loansByOrder, repaid, stages))
+                .map(path -> toResponse(path, companies, loansByOrder, repaid, stages))
                 .toList();
     }
 
@@ -122,15 +127,14 @@ public class OrderChainService {
     }
 
     // 노드 위치: 0 = 시작 기업(맨 위 발주의 발주 기업), n = n차(n번째 발주의 공급 기업)
-    private List<Company> nodeCompanies(List<Order> path) {
+    private List<Company> nodeCompanies(List<Order> path, Map<Long, Company> companyById) {
         List<Company> companies = new ArrayList<>();
-        companies.add(path.getFirst().getBuyer());
-        path.forEach(order -> companies.add(order.getSupplier()));
+        companies.add(company(path.getFirst().getBuyerId(), companyById));
+        path.forEach(order -> companies.add(company(order.getSupplierId(), companyById)));
         return companies;
     }
 
-    private boolean matches(List<Order> path, Set<String> names, Integer tierDepth) {
-        List<Company> companies = nodeCompanies(path);
+    private boolean matches(List<Company> companies, Set<String> names, Integer tierDepth) {
         for (String name : names) {
             boolean found = companies.stream().anyMatch(company -> name.equals(company.getCompanyName()));
             if (!found) {
@@ -160,8 +164,8 @@ public class OrderChainService {
         return repaid;
     }
 
-    private Map<Long, AlertStage> alertStages(List<List<Order>> paths) {
-        Set<Long> companyIds = paths.stream().flatMap(path -> nodeCompanies(path).stream())
+    private Map<Long, AlertStage> alertStages(List<List<Order>> paths, Map<Long, Company> companyById) {
+        Set<Long> companyIds = paths.stream().flatMap(path -> nodeCompanies(path, companyById).stream())
                 .map(Company::getId).collect(Collectors.toSet());
         Map<Long, AlertStage> stages = new HashMap<>();
         for (Alert alert : alertRepository.findActiveByCompanyIds(companyIds, LocalDateTime.now())) {
@@ -172,9 +176,10 @@ public class OrderChainService {
         return stages;
     }
 
-    private OrderChainResponse toResponse(List<Order> path, Map<Long, List<Loan>> loansByOrder,
+    private OrderChainResponse toResponse(List<Order> path, Map<Long, Company> companyById,
+                                          Map<Long, List<Loan>> loansByOrder,
                                           Map<Long, BigDecimal> repaid, Map<Long, AlertStage> stages) {
-        List<Company> companies = nodeCompanies(path);
+        List<Company> companies = nodeCompanies(path, companyById);
         List<OrderChainResponse.Node> nodes = new ArrayList<>();
         for (int i = 0; i < companies.size(); i++) {
             Company company = companies.get(i);
@@ -198,12 +203,35 @@ public class OrderChainService {
                     .map(loan -> new OrderChainResponse.ChainLoan(loan.getId(), loan.getLoanAmount(), loan.getStatus()))
                     .orElse(null);
             chainOrders.add(new OrderChainResponse.ChainOrder(order.getId(), order.getOrderNumber(),
-                    order.getBuyer().getCompanyName(), order.getSupplier().getCompanyName(),
+                    company(order.getBuyerId(), companyById).getCompanyName(),
+                    company(order.getSupplierId(), companyById).getCompanyName(),
                     order.getOrderAmount(), order.getOrderStatus(), chainLoan));
         }
 
         Order root = path.getFirst();
-        return new OrderChainResponse(root.getId(), root.getBuyer().getCompanyName(),
+        return new OrderChainResponse(root.getId(), company(root.getBuyerId(), companyById).getCompanyName(),
                 root.getOrderAmount(), loanBalance, nodes, chainOrders);
+    }
+
+    // 회사는 RDS에 있으므로 체인에 나오는 회사를 한 번에 조회한다
+    private Map<Long, Company> companies(List<Order> orders) {
+        Set<Long> ids = new HashSet<>();
+        orders.forEach(order -> {
+            ids.add(order.getBuyerId());
+            ids.add(order.getSupplierId());
+        });
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return companyRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Company::getId, Function.identity()));
+    }
+
+    private Company company(Long id, Map<Long, Company> companyById) {
+        Company company = companyById.get(id);
+        if (company == null) {
+            throw new IllegalStateException("Order company does not exist: " + id);
+        }
+        return company;
     }
 }

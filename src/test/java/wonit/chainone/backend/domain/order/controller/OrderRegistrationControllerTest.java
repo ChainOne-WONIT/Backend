@@ -58,6 +58,7 @@ class OrderRegistrationControllerTest {
         var buyer = Company.builder().companyName("구매 기업").build();
         ReflectionTestUtils.setField(buyer, "id", 1L);
         var supplier = Company.builder().companyName("공급 기업").status(CompanyStatus.APPROVED).build();
+        ReflectionTestUtils.setField(supplier, "id", 2L);
         when(companyRepository.getReferenceById(1L)).thenReturn(buyer);
         when(companyRepository.findById(2L)).thenReturn(Optional.of(supplier));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
@@ -135,8 +136,10 @@ class OrderRegistrationControllerTest {
 
     private Order parentOrder(String state, Long supplierId) {
         var supplier = Company.builder().build();
+        var buyer = Company.builder().build();
         ReflectionTestUtils.setField(supplier, "id", supplierId);
-        return Order.builder().supplier(supplier).orderStatus(state).build();
+        ReflectionTestUtils.setField(buyer, "id", 9L);
+        return Order.builder().buyer(buyer).supplier(supplier).orderStatus(state).build();
     }
 
     @Test
@@ -151,7 +154,7 @@ class OrderRegistrationControllerTest {
         var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
         verify(orderRepository).save(captor.capture());
         Order saved = captor.getValue();
-        org.assertj.core.api.Assertions.assertThat(saved.getBuyer().getId()).isEqualTo(1L);
+        org.assertj.core.api.Assertions.assertThat(saved.getBuyerId()).isEqualTo(1L);
         org.assertj.core.api.Assertions.assertThat(saved.getOrderAmount()).isEqualByComparingTo("240000000");
         org.assertj.core.api.Assertions.assertThat(saved.getParentOrder()).isNull();
         verify(orderRepository).flush();

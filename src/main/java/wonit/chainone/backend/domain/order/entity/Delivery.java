@@ -18,7 +18,7 @@ import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
 public class Delivery extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "delivery_id")
     private Long id;
 
     @Column(name = "delivery_date")
