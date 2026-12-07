@@ -4,6 +4,12 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      # 테스트용 H2에는 Spring Batch 메타 테이블을 자동으로 만듭니다.
+      initialize-schema: always
 
 app:
   datasource:

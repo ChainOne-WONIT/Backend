@@ -4,6 +4,13 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
+  batch:
+    job:
+      # 앱이 켜질 때 Job을 자동 실행하지 않습니다. 실행은 CompanyRiskAssessmentScheduler가 맡습니다.
+      enabled: false
+    jdbc:
+      # 메타 테이블(BATCH_*)은 RDS에 schema-mysql.sql로 미리 만들어 둡니다.
+      initialize-schema: never
 
 app:
   datasource:
@@ -25,3 +32,15 @@ auth:
   jwt:
     secret: ${JWT_SECRET}
     access-token-minutes: 60
+
+ai:
+  server:
+    base-url: ${AI_SERVER_BASE_URL:}
+    token: ${AI_SERVER_TOKEN:}
+    risk-assessment-path: /api/v1/risk-assessments
+    connect-timeout: 3s
+    read-timeout: 30s
+  risk-assessment:
+    # 실제 평가 API가 준비되고, 스케줄러를 돌릴 한 인스턴스에서만 true로 켭니다.
+    enabled: ${AI_RISK_ASSESSMENT_ENABLED:false}
+    cron: ${AI_RISK_ASSESSMENT_CRON:0 0 3 * * *}
