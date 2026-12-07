@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Spring Boot 관리용 포트(management.server.port=8081)의 /actuator/prometheus
+  - job_name: chainone-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # 백엔드를 로컬(IDE)에서 띄웠을 때. 서버에 배포했다면 그 서버의 내부 주소:8081로 바꿉니다.
+      - targets: ["host.docker.internal:8081"]
+        labels:
+          env: local

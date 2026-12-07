@@ -1,0 +1,43 @@
+# 백엔드 모니터링: Prometheus(지표 수집) + Grafana(대시보드)
+# 실행: monitoring 폴더에서 .env.example을 .env로 복사해 값을 채운 뒤 `docker compose up -d`
+# Grafana: http://localhost:3000  (계정은 .env의 GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD)
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD를 .env에 넣어 주세요}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # 조회·처리 기록 패널이 읽는 서비스 DB(RDS). 읽기 전용 계정을 쓰세요.
+      LOG_DB_HOST: ${LOG_DB_HOST}
+      LOG_DB_NAME: ${LOG_DB_NAME}
+      LOG_DB_USER: ${LOG_DB_USER}
+      LOG_DB_PASSWORD: ${LOG_DB_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
