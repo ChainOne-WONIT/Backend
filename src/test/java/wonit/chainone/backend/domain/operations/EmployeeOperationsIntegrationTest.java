@@ -58,6 +58,7 @@ class EmployeeOperationsIntegrationTest {
     private static final String SIGNUPS = "/api/v1/employees/companies/signups";
     private static final String ACCOUNTS = "/api/v1/employees/companies/locks";
     private static final String LOGS = "/api/v1/employees/logs";
+    private static final String MY_LOGS = "/api/v1/employees/logs/me";
 
     @Autowired MockMvc mvc;
     @Autowired RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -267,6 +268,43 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
+    void myLogsShowOnlyMyOperationsLogsForAnyEmployeeRole() throws Exception {
+        jdbcClient.sql("""
+                insert into log (id, created_at, action_type, outcome, reason, target_id, company_id, employee_id)
+                values
+                  (61, '2026-11-29 09:00:00', 'REJECT', 'SUCCESS', '서류 미비', 131, 12, 2),
+                  (62, '2026-11-29 10:00:00', 'READ_MESSAGE', 'SUCCESS', 'overdue-3', 3, null, 2),
+                  (63, '2026-11-29 11:00:00', 'SIGNUP_APPROVE', 'SUCCESS', null, 19, 19, 1)
+                """).update();
+        String reviewer = bearer("EMPLOYEE:2", "EMPLOYEE", "REVIEWER", 300);
+
+        // 심사자: 본인 기록 중 운영 처리·조회 기록에 나오는 종류만 (알림 읽음 제외), 최근 순
+        mvc.perform(get(MY_LOGS).header("Authorization", reviewer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.length()").value(2))
+                .andExpect(jsonPath("$.result[0].logId").value(61))
+                .andExpect(jsonPath("$.result[0].content").value("반려"))
+                .andExpect(jsonPath("$.result[0].reason").value("서류 미비"))
+                .andExpect(jsonPath("$.result[0].target").value("131 Alpha% 계정"))
+                .andExpect(jsonPath("$.result[1].logId").value(56));
+        mvc.perform(get(MY_LOGS).param("since", "2026-11-29T00:00:00").header("Authorization", reviewer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.length()").value(1))
+                .andExpect(jsonPath("$.result[0].logId").value(61));
+        // 운영자: 본인 기록만
+        mvc.perform(get(MY_LOGS).param("size", "1").header("Authorization", admin()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.length()").value(1))
+                .andExpect(jsonPath("$.result[0].logId").value(63))
+                .andExpect(jsonPath("$.result[0].content").value("가입 승인"));
+        // 토큰 역할이 DB와 다르거나 기업 계정·토큰 없음이면 거절
+        mvc.perform(get(MY_LOGS).header("Authorization", bearer("EMPLOYEE:2", "EMPLOYEE", "ADMIN", 300)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(MY_LOGS).header("Authorization", bearer("COMPANY:12", "COMPANY", "COMPANY", 300)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(MY_LOGS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(MY_LOGS).param("size", "0").header("Authorization", reviewer))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void classifiesAuthenticationAndChecksEmployeeRoleForAllReads() throws Exception {
         for (String path : List.of(SIGNUPS, ACCOUNTS, LOGS)) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized())
@@ -297,7 +335,7 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
-    void registersExactlyTheSixOperationsEndpoints() {
+    void registersExactlyTheOperationsEndpoints() {
         var controllers = Set.of(EmployeeCompanySignupController.class, EmployeeCompanyAccountController.class,
                 EmployeeOperationsController.class);
         var operations = requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
@@ -312,7 +350,8 @@ class EmployeeOperationsIntegrationTest {
                 "POST /api/v1/employees/companies/{companyId}/approve",
                 "POST /api/v1/employees/companies/{companyId}/reject",
                 "GET " + ACCOUNTS,
-                "GET " + LOGS);
+                "GET " + LOGS,
+                "GET " + MY_LOGS);
     }
 
     private String admin() {
