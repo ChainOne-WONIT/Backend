@@ -37,6 +37,7 @@ import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
+import wonit.chainone.backend.domain.credit.enums.ReviewStatusGroup;
 import wonit.chainone.backend.domain.credit.exception.ReviewErrorCode;
 import wonit.chainone.backend.domain.credit.repository.ApplicationConsentRepository;
 import wonit.chainone.backend.domain.credit.repository.CreditLimitRepository;
@@ -125,7 +126,7 @@ class EmployeeReviewServiceTest {
 
         GeneralException error = assertThrows(GeneralException.class,
                 () -> service.applications(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1),
-                        null, null, 0, 20, reviewerJwt()));
+                        null, null, null, 0, 20, reviewerJwt()));
 
         assertEquals(ReviewErrorCode.INVALID_DATE_RANGE, error.getErrorCode());
         verify(applications, never()).search(any(), any(), any(), any(), any());
@@ -155,13 +156,38 @@ class EmployeeReviewServiceTest {
         when(grades.findRecentForCompanies(List.of(1L))).thenReturn(List.of(grade));
         when(limits.findByLimitApplicationIdIn(List.of(31L))).thenReturn(List.of(limit));
 
-        var response = service.applications(null, null, null, null, 0, 20, reviewerJwt());
+        var response = service.applications(null, null, null, null, null, 0, 20, reviewerJwt());
 
         assertEquals(1, response.totalElements());
         assertEquals(31L, response.content().getFirst().limitApplicationId());
         assertEquals(new BigDecimal("0.094"), response.content().getFirst().defaultProbability());
         assertEquals(new BigDecimal("800000000"), response.content().getFirst().approvedAmount());
         assertEquals(LocalDate.of(2027, 11, 20), response.content().getFirst().endDate());
+    }
+
+    @Test
+    void doneGroupSearchesOnlyFinishedStatuses() {
+        when(employees.findById(7L)).thenReturn(Optional.of(reviewer));
+        when(applications.search(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.applications(null, null, null, null, ReviewStatusGroup.DONE, 0, 20, reviewerJwt());
+
+        verify(applications).search(any(), any(), any(),
+                eq(List.of(LimitApplicationStatus.APPROVED, LimitApplicationStatus.BANK_REJECTED,
+                        LimitApplicationStatus.GUARANTEE_REJECTED)),
+                any(Pageable.class));
+    }
+
+    @Test
+    void statusOutsideGroupReturnsEmptyPageWithoutSearching() {
+        when(employees.findById(7L)).thenReturn(Optional.of(reviewer));
+
+        var response = service.applications(null, null, null, LimitApplicationStatus.REVIEWING,
+                ReviewStatusGroup.DONE, 0, 20, reviewerJwt());
+
+        assertEquals(0, response.totalElements());
+        verify(applications, never()).search(any(), any(), any(), any(), any());
     }
 
     @Test

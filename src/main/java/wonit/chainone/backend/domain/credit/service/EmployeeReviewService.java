@@ -35,6 +35,7 @@ import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.LimitApplicationStatus;
+import wonit.chainone.backend.domain.credit.enums.ReviewStatusGroup;
 import wonit.chainone.backend.domain.credit.exception.ReviewErrorCode;
 import wonit.chainone.backend.domain.credit.repository.ApplicationConsentRepository;
 import wonit.chainone.backend.domain.credit.repository.CreditLimitRepository;
@@ -170,12 +171,16 @@ public class EmployeeReviewService {
 
     public ReviewApplicationPageResponse applications(
             LocalDate from, LocalDate to, String companyName, LimitApplicationStatus status,
-            int page, int size, Jwt jwt
+            ReviewStatusGroup group, int page, int size, Jwt jwt
     ) {
         requireEmployee(jwt);
         SearchRange range = searchRange(from, to, companyName);
+        List<LimitApplicationStatus> statuses = searchStatuses(status, group);
+        if (statuses.isEmpty()) {
+            return new ReviewApplicationPageResponse(List.of(), 0, page, size, 0);
+        }
         Page<LimitApplication> result = applicationRepository.search(
-                range.fromAt(), range.untilAt(), range.companyName(), status,
+                range.fromAt(), range.untilAt(), range.companyName(), statuses,
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         Map<Long, Grade> grades = latestApplicationGrades(result.getContent().stream()
                 .map(a -> a.getSupplierCompany().getId()).toList());
@@ -387,6 +392,17 @@ public class EmployeeReviewService {
                     .orElseThrow().getCompanyName());
         }
         return companyChain;
+    }
+
+    /** status가 있으면 그 상태만, 없으면 group 묶음, 둘 다 없으면 전체. 둘 다 오면 겹치는 상태만 */
+    private static List<LimitApplicationStatus> searchStatuses(
+            LimitApplicationStatus status, ReviewStatusGroup group) {
+        List<LimitApplicationStatus> base = group == null
+                ? List.of(LimitApplicationStatus.values()) : group.statuses();
+        if (status == null) {
+            return base;
+        }
+        return base.contains(status) ? List.of(status) : List.of();
     }
 
     private long count(Map<LimitApplicationStatus, Long> counts, LimitApplicationStatus status) {

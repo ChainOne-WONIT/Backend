@@ -83,7 +83,7 @@ class EmployeeReviewControllerTest {
 
     @Test
     void reviewerCanFilterApplicationList() throws Exception {
-        when(reviewService.applications(any(), any(), eq("신청"), eq(LimitApplicationStatus.REVIEWING),
+        when(reviewService.applications(any(), any(), eq("신청"), eq(LimitApplicationStatus.REVIEWING), isNull(),
                 eq(0), eq(20), any(Jwt.class)))
                 .thenReturn(new ReviewApplicationPageResponse(List.of(), 0, 0, 20, 0));
 
