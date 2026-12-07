@@ -107,6 +107,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/companies/login", "/api/v1/auth/employees/login",
                                 "/api/v1/companies/signup",
                                 "/api/v1/companies/signup/**",
+                                "/api/v1/terms",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/loans", "/api/v1/loans/{loanId}")
                         .hasAnyRole("REVIEWER", "ADMIN")
