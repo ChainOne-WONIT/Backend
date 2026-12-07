@@ -51,8 +51,9 @@ public class AiRiskAssessmentClient {
 
         if (body == null || !Boolean.TRUE.equals(body.isSuccess())
                 || body.result() == null || body.result().riskScore() == null) {
-            throw new RiskAssessmentException(200, body == null ? null : body.code(),
-                    "AI risk assessment returned no riskScore");
+            // 오류는 4xx/5xx로 오기로 했으므로, 2xx인데 riskScore가 없으면 응답 규격이 맞지 않는 것입니다.
+            throw RiskAssessmentException.contractViolation(200, body == null ? null : body.code(),
+                    "AI risk assessment response does not match contract: result.riskScore is missing");
         }
         return body.result().riskScore();
     }

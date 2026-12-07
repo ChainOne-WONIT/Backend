@@ -72,6 +72,14 @@ class CompanyRiskAssessmentProcessorTest {
     }
 
     @Test
+    void rethrowsWhenResponseDoesNotMatchContract() {
+        when(aiClient.assess(12L, "005930"))
+                .thenThrow(RiskAssessmentException.contractViolation(200, "COMMON2000", "riskScore missing"));
+
+        assertThrows(RiskAssessmentException.class, () -> processor.process(TARGET));
+    }
+
+    @Test
     void rethrowsWhenModelIsNotReady() {
         when(aiClient.assess(12L, "005930"))
                 .thenThrow(new RiskAssessmentException(503, "AI_MODEL_NOT_READY", "not ready"));

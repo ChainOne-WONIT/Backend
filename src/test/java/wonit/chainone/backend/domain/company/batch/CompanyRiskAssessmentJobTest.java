@@ -76,6 +76,21 @@ class CompanyRiskAssessmentJobTest {
         assertEquals("3", alertCode(third));    // 61.5 → 경보
         verify(aiClient, never()).assess(eq(pending), any());
         verify(aiClient, never()).assess(eq(unlisted), any());
+        // 종목코드가 없어 빠진 승인 기업 수가 실행 이력에 남습니다.
+        assertEquals(1L, execution.getExecutionContext().getLong(MissingStockCodeListener.MISSING_STOCK_CODE_COUNT));
+    }
+
+    @Test
+    void failsJobWhenResponseDoesNotMatchContract() throws Exception {
+        Long first = company("100", CompanyStatus.APPROVED, "005930");
+        when(aiClient.assess(first, "005930"))
+                .thenThrow(RiskAssessmentException.contractViolation(200, "COMMON2000", "riskScore missing"));
+
+        JobExecution execution = run();
+
+        // 기업별로 건너뛰면 아무것도 갱신되지 않은 채 COMPLETED로 끝나므로, 규격 불일치는 Job을 실패시킵니다.
+        assertEquals(BatchStatus.FAILED, execution.getStatus());
+        assertEquals("0", alertCode(first));
     }
 
     @Test

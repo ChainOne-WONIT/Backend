@@ -28,7 +28,11 @@ import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 public class CompanyRiskAssessmentJobConfig {
     public static final String JOB_NAME = "companyRiskAssessmentJob";
     static final String STEP_NAME = "companyRiskAssessmentStep";
-    /** 승인된 기업만 평가합니다. 가입 심사 중이거나 반려된 기업은 거래가 없어 평가 지표가 없습니다. */
+    /**
+     * 승인된 기업 중 종목코드가 있는 기업만 평가합니다.
+     * 가입 심사 중이거나 반려된 기업은 거래가 없어 평가 지표가 없고,
+     * 종목코드가 없는 기업은 AI 서버가 찾을 수 없습니다(제외 건수는 MissingStockCodeListener가 기록).
+     */
     static final CompanyStatus TARGET_STATUS = CompanyStatus.APPROVED;
     static final int READ_PAGE_SIZE = 100;
     /**
@@ -38,8 +42,10 @@ public class CompanyRiskAssessmentJobConfig {
     static final int CHUNK_SIZE = 10;
 
     @Bean
-    Job companyRiskAssessmentJob(JobRepository jobRepository, Step companyRiskAssessmentStep) {
+    Job companyRiskAssessmentJob(JobRepository jobRepository, Step companyRiskAssessmentStep,
+                                 CompanyRepository companyRepository) {
         return new JobBuilder(JOB_NAME, jobRepository)
+                .listener(new MissingStockCodeListener(companyRepository, TARGET_STATUS))
                 .start(companyRiskAssessmentStep)
                 .build();
     }

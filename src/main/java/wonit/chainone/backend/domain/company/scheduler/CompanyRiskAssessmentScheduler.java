@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import wonit.chainone.backend.domain.company.batch.MissingStockCodeListener;
 
 /**
  * 정해진 시간에 기업 위험등급 재평가 Job(companyRiskAssessmentJob)을 실행합니다.
@@ -44,7 +45,8 @@ public class CompanyRiskAssessmentScheduler {
                 .toJobParameters();
         try {
             JobExecution execution = jobOperator.start(companyRiskAssessmentJob, parameters);
-            log.info("Risk assessment job finished: status={}", execution.getStatus());
+            log.info("Risk assessment job finished: status={}, excludedWithoutStockCode={}", execution.getStatus(),
+                    execution.getExecutionContext().getLong(MissingStockCodeListener.MISSING_STOCK_CODE_COUNT, 0L));
             for (StepExecution step : execution.getStepExecutions()) {
                 log.info("{}: read={}, updated={}, skipped={}, exitStatus={}", step.getStepName(),
                         step.getReadCount(), step.getWriteCount(), step.getFilterCount(),

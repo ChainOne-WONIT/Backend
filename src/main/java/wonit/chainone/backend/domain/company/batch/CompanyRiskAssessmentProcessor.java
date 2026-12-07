@@ -14,7 +14,8 @@ import wonit.chainone.backend.domain.company.client.RiskAssessmentException;
  *   <li>종목코드가 6자리 숫자가 아님: AI를 호출하지 않고 건너뜁니다.</li>
  *   <li>이 기업만의 실패(422, 500, 404, 타임아웃 등): null을 돌려줘 이 기업을 건너뜁니다.
  *       기존 alert_code는 그대로 남고, Step의 filterCount에 집계됩니다.</li>
- *   <li>모델 미준비(503): 다른 기업도 모두 실패하므로 예외를 던져 Step을 실패로 끝냅니다.</li>
+ *   <li>모델 미준비(503), 응답 규격 불일치(성공 응답에 riskScore 없음): 다른 기업도 모두 실패하므로
+ *       예외를 던져 Step을 실패로 끝냅니다. 건너뛰기만 하면 아무것도 갱신되지 않은 채 Job이 성공으로 보입니다.</li>
  * </ul>
  * 실패를 skip 정책 대신 null로 거르는 이유: Spring Batch의 skip은 chunk를 롤백한 뒤 남은 기업을 다시 처리하므로
  * 같은 기업에 AI 요청이 두 번 나갈 수 있습니다.
@@ -38,7 +39,8 @@ public class CompanyRiskAssessmentProcessor implements ItemProcessor<RiskAssessm
             return RiskAssessmentResult.of(target.companyId(),
                     aiClient.assess(target.companyId(), target.stockCode()));
         } catch (RiskAssessmentException exception) {
-            if (exception.isModelNotReady()) {
+            if (exception.shouldStopJob()) {
+                log.error("Risk assessment stopped at company {}: {}", target.companyId(), exception.getMessage());
                 throw exception;
             }
             log.warn("Risk assessment failed for company {}: status={}, code={}",

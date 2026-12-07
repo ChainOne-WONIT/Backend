@@ -36,6 +36,13 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     List<RiskAssessmentTarget> findRiskAssessmentTargets(@Param("status") CompanyStatus status,
                                                          @Param("afterId") Long afterId, Pageable pageable);
 
+    /** 종목코드가 없어 위험등급 평가에서 빠지는 기업 수. 배치 실행 때마다 로그와 실행 이력에 남깁니다. */
+    @Query("""
+            select count(c) from Company c
+            where c.status = :status and (c.stockCode is null or c.stockCode = '')
+            """)
+    long countWithoutStockCode(@Param("status") CompanyStatus status);
+
     /** 상태별 기업 최근 신청 순 (운영 알림: 가입 승인 대기) */
     List<Company> findByStatusOrderByCreatedAtDescIdDesc(CompanyStatus status, Pageable pageable);
 

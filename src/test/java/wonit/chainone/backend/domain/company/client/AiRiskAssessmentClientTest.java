@@ -84,6 +84,8 @@ class AiRiskAssessmentClientTest {
 
         assertEquals("AI_MODEL_NOT_READY", exception.getCode());
         assertTrue(exception.isModelNotReady());
+        assertTrue(exception.shouldStopJob());
+        assertFalse(exception.isContractViolation());
     }
 
     @Test
@@ -98,12 +100,30 @@ class AiRiskAssessmentClientTest {
     }
 
     @Test
-    void throwsWhenSuccessResponseHasNoRiskScore() {
+    void marksContractViolationWhenSuccessResponseHasNoRiskScore() {
         server.expect(requestTo(BASE_URL + PATH))
                 .andRespond(withSuccess("{\"isSuccess\":true,\"code\":\"COMMON2000\",\"result\":null}",
                         MediaType.APPLICATION_JSON));
 
-        assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class,
+                () -> client.assess(12L, "005930"));
+
+        assertTrue(exception.isContractViolation());
+        assertTrue(exception.shouldStopJob());
+    }
+
+    @Test
+    void marksContractViolationWhenAiStillSendsOldAlertCodeField() {
+        // 이전 규격(result.alertCode)으로 응답하면 riskScore가 없으므로 규격 불일치로 봅니다.
+        server.expect(requestTo(BASE_URL + PATH))
+                .andRespond(withSuccess("""
+                        {"isSuccess":true,"code":"COMMON2000","result":{"alertCode":2},"error":null}
+                        """, MediaType.APPLICATION_JSON));
+
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class,
+                () -> client.assess(12L, "005930"));
+
+        assertTrue(exception.isContractViolation());
     }
 
     @Test
