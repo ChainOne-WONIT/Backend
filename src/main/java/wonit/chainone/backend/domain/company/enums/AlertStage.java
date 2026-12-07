@@ -11,13 +11,15 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum AlertStage {
-    NORMAL("정상", BigDecimal.ZERO),
-    WATCH("관심", new BigDecimal("40")),
-    CAUTION("주의", new BigDecimal("50")),
-    ALERT("경보", new BigDecimal("60"));
+    NORMAL("정상", BigDecimal.ZERO, 0),
+    WATCH("관심", new BigDecimal("40"), 1),
+    CAUTION("주의", new BigDecimal("50"), 2),
+    ALERT("경보", new BigDecimal("60"), 3);
 
     private final String label;
     private final BigDecimal minimumScore;
+    /** company.alert_code에 저장하는 단계 번호. enum 순서(ordinal)에 기대지 않도록 따로 둡니다. */
+    private final int code;
 
     public static AlertStage of(BigDecimal score) {
         if (score == null) {

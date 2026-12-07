@@ -1,5 +1,6 @@
 package wonit.chainone.backend.domain.company.client;
 
+import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -20,18 +21,20 @@ public class AiRiskAssessmentClient {
     }
 
     /**
-     * 기업 한 곳의 위험등급을 평가합니다.
+     * 기업 한 곳의 위험 점수를 평가합니다.
      *
-     * @return AI 서버가 산출한 위험등급
+     * @param companyId 결과를 연결할 기업 id
+     * @param stockCode 6자리 종목코드
+     * @return AI 모델이 산출한 위험 점수
      * @throws RiskAssessmentException 오류 응답, 형식이 맞지 않는 응답, 연결 실패나 타임아웃
      */
-    public int assess(Long companyId) {
+    public BigDecimal assess(Long companyId, String stockCode) {
         RiskAssessmentResponse body;
         try {
             body = restClient.post()
                     .uri(path)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new RiskAssessmentRequest(companyId))
+                    .body(new RiskAssessmentRequest(companyId, stockCode))
                     .exchange((request, response) -> {
                         int status = response.getStatusCode().value();
                         if (response.getStatusCode().isError()) {
@@ -47,11 +50,11 @@ public class AiRiskAssessmentClient {
         }
 
         if (body == null || !Boolean.TRUE.equals(body.isSuccess())
-                || body.result() == null || body.result().alertCode() == null) {
+                || body.result() == null || body.result().riskScore() == null) {
             throw new RiskAssessmentException(200, body == null ? null : body.code(),
-                    "AI risk assessment returned no alertCode");
+                    "AI risk assessment returned no riskScore");
         }
-        return body.result().alertCode();
+        return body.result().riskScore();
     }
 
     private static String errorCode(ConvertibleClientHttpResponse response) {

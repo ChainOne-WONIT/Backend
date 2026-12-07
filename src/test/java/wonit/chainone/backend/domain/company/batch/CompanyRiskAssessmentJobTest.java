@@ -1,10 +1,13 @@
 package wonit.chainone.backend.domain.company.batch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -48,14 +51,16 @@ class CompanyRiskAssessmentJobTest {
     }
 
     @Test
-    void updatesAssessedCompaniesAndKeepsValueOfFailedOne() throws Exception {
-        Long first = company("100", CompanyStatus.APPROVED);
-        Long failed = company("200", CompanyStatus.APPROVED);
-        Long pending = company("300", CompanyStatus.PENDING);
-        Long third = company("400", CompanyStatus.APPROVED);
-        when(aiClient.assess(first)).thenReturn(1);
-        when(aiClient.assess(failed)).thenThrow(new RiskAssessmentException(422, "AI_INPUT_DATA_MISSING", "missing"));
-        when(aiClient.assess(third)).thenReturn(3);
+    void savesStageCodeFromRiskScoreAndKeepsValueOfFailedOne() throws Exception {
+        Long first = company("100", CompanyStatus.APPROVED, "005930");
+        Long failed = company("200", CompanyStatus.APPROVED, "000660");
+        Long pending = company("300", CompanyStatus.PENDING, "035720");
+        Long unlisted = company("400", CompanyStatus.APPROVED, null);
+        Long third = company("500", CompanyStatus.APPROVED, "000270");
+        when(aiClient.assess(first, "005930")).thenReturn(new BigDecimal("42.10"));
+        when(aiClient.assess(failed, "000660"))
+                .thenThrow(new RiskAssessmentException(422, "AI_INPUT_DATA_MISSING", "missing"));
+        when(aiClient.assess(third, "000270")).thenReturn(new BigDecimal("61.5"));
 
         JobExecution execution = run();
 
@@ -64,19 +69,22 @@ class CompanyRiskAssessmentJobTest {
         assertEquals(3, step.getReadCount());
         assertEquals(2, step.getWriteCount());
         assertEquals(1, step.getFilterCount());
-        assertEquals("1", alertCode(first));
-        assertEquals("0", alertCode(failed));
-        assertEquals("0", alertCode(pending));
-        assertEquals("3", alertCode(third));
-        verify(aiClient, never()).assess(pending);
+        assertEquals("1", alertCode(first));    // 42.10 → 관심
+        assertEquals("0", alertCode(failed));   // 실패 → 기존 값 유지
+        assertEquals("0", alertCode(pending));  // 승인 전 → 대상 아님
+        assertEquals("0", alertCode(unlisted)); // 종목코드 없음 → 대상 아님
+        assertEquals("3", alertCode(third));    // 61.5 → 경보
+        verify(aiClient, never()).assess(eq(pending), any());
+        verify(aiClient, never()).assess(eq(unlisted), any());
     }
 
     @Test
     void failsJobAndKeepsValuesWhenModelIsNotReady() throws Exception {
-        Long first = company("100", CompanyStatus.APPROVED);
-        Long second = company("200", CompanyStatus.APPROVED);
-        when(aiClient.assess(first)).thenReturn(2);
-        when(aiClient.assess(second)).thenThrow(new RiskAssessmentException(503, "AI_MODEL_NOT_READY", "not ready"));
+        Long first = company("100", CompanyStatus.APPROVED, "005930");
+        Long second = company("200", CompanyStatus.APPROVED, "000660");
+        when(aiClient.assess(first, "005930")).thenReturn(new BigDecimal("55"));
+        when(aiClient.assess(second, "000660"))
+                .thenThrow(new RiskAssessmentException(503, "AI_MODEL_NOT_READY", "not ready"));
 
         JobExecution execution = run();
 
@@ -93,9 +101,10 @@ class CompanyRiskAssessmentJobTest {
                 .toJobParameters());
     }
 
-    private Long company(String number, CompanyStatus status) {
+    private Long company(String number, CompanyStatus status, String stockCode) {
         return companyRepository.save(Company.builder().businessNumber(number).loginId("login" + number)
-                .password("pw").companyName("기업" + number).status(status).alertCode("0").build()).getId();
+                .password("pw").companyName("기업" + number).status(status).stockCode(stockCode)
+                .alertCode("0").build()).getId();
     }
 
     private String alertCode(Long companyId) {

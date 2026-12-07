@@ -15,4 +15,12 @@ class AlertStageTest {
         assertEquals(AlertStage.ALERT, AlertStage.of(new BigDecimal("60")));
         assertEquals("주의", AlertStage.CAUTION.getLabel());
     }
+
+    @Test
+    void codeIsStageNumberSavedToAlertCode() {
+        assertEquals(0, AlertStage.NORMAL.getCode());
+        assertEquals(1, AlertStage.WATCH.getCode());
+        assertEquals(2, AlertStage.CAUTION.getCode());
+        assertEquals(3, AlertStage.ALERT.getCode());
+    }
 }

@@ -13,6 +13,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.math.BigDecimal;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,17 +43,17 @@ class AiRiskAssessmentClientTest {
     }
 
     @Test
-    void returnsAlertCodeAndSendsCompanyIdWithServiceToken() {
+    void returnsRiskScoreAndSendsCompanyIdAndStockCodeWithServiceToken() {
         server.expect(requestTo(BASE_URL + PATH))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("Authorization", "Bearer service-token"))
-                .andExpect(content().json("{\"companyId\":12}"))
+                .andExpect(content().json("{\"companyId\":12,\"stockCode\":\"005930\"}"))
                 .andRespond(withSuccess("""
                         {"isSuccess":true,"code":"COMMON2000","message":"성공적으로 처리되었습니다.",
-                         "result":{"alertCode":2},"error":null}
+                         "result":{"riskScore":37.42},"error":null}
                         """, MediaType.APPLICATION_JSON));
 
-        assertEquals(2, client.assess(12L));
+        assertEquals(new BigDecimal("37.42"), client.assess(12L, "005930"));
         server.verify();
     }
 
@@ -65,7 +66,7 @@ class AiRiskAssessmentClientTest {
                                 {"isSuccess":false,"code":"AI_INPUT_DATA_MISSING","message":"지표 부족","result":null}
                                 """));
 
-        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L));
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
 
         assertEquals(422, exception.getStatus());
         assertEquals("AI_INPUT_DATA_MISSING", exception.getCode());
@@ -79,7 +80,7 @@ class AiRiskAssessmentClientTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"isSuccess\":false,\"code\":\"AI_MODEL_NOT_READY\",\"message\":\"준비 중\"}"));
 
-        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L));
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
 
         assertEquals("AI_MODEL_NOT_READY", exception.getCode());
         assertTrue(exception.isModelNotReady());
@@ -90,26 +91,26 @@ class AiRiskAssessmentClientTest {
         server.expect(requestTo(BASE_URL + PATH))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
 
-        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L));
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
 
         assertEquals(500, exception.getStatus());
         assertNull(exception.getCode());
     }
 
     @Test
-    void throwsWhenSuccessResponseHasNoAlertCode() {
+    void throwsWhenSuccessResponseHasNoRiskScore() {
         server.expect(requestTo(BASE_URL + PATH))
                 .andRespond(withSuccess("{\"isSuccess\":true,\"code\":\"COMMON2000\",\"result\":null}",
                         MediaType.APPLICATION_JSON));
 
-        assertThrows(RiskAssessmentException.class, () -> client.assess(12L));
+        assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
     }
 
     @Test
     void wrapsTimeout() {
         server.expect(requestTo(BASE_URL + PATH)).andRespond(withException(new SocketTimeoutException("timeout")));
 
-        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L));
+        RiskAssessmentException exception = assertThrows(RiskAssessmentException.class, () -> client.assess(12L, "005930"));
 
         assertNull(exception.getStatus());
         assertFalse(exception.isModelNotReady());

@@ -170,7 +170,7 @@ public class Company extends BaseEntity {
         this.password = encodedPassword;
     }
 
-    /** AI 서버가 산출한 위험등급으로 alert_code를 갱신합니다. 컬럼이 문자열이라 숫자를 문자열로 저장합니다. */
+    /** 경보 단계 번호(AlertStage.code)로 alert_code를 갱신합니다. 컬럼이 문자열이라 숫자를 문자열로 저장합니다. */
     public void updateAlertCode(int alertCode) {
         this.alertCode = String.valueOf(alertCode);
     }

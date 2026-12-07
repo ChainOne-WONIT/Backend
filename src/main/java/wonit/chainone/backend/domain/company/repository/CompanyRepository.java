@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
+import wonit.chainone.backend.domain.company.batch.RiskAssessmentTarget;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
@@ -21,14 +22,19 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     long countByStatus(CompanyStatus status);
 
-    /** 위험등급 평가 대상 기업 id를 afterId 다음부터 id 순서로 한 페이지씩 조회합니다. */
+    /**
+     * 위험등급 평가 대상 기업을 afterId 다음부터 id 순서로 한 페이지씩 조회합니다.
+     * AI 서버가 종목코드로 기업을 찾으므로 종목코드가 없는 기업(비상장 등)은 제외합니다.
+     */
     @Query("""
-            select c.id from Company c
+            select new wonit.chainone.backend.domain.company.batch.RiskAssessmentTarget(c.id, c.stockCode)
+            from Company c
             where c.status = :status and c.id > :afterId
+              and c.stockCode is not null and c.stockCode <> ''
             order by c.id
             """)
-    List<Long> findIdsForRiskAssessment(@Param("status") CompanyStatus status, @Param("afterId") Long afterId,
-                                        Pageable pageable);
+    List<RiskAssessmentTarget> findRiskAssessmentTargets(@Param("status") CompanyStatus status,
+                                                         @Param("afterId") Long afterId, Pageable pageable);
 
     /** 기업명에 검색어가 들어간 기업 id. trade DB 조회 대상을 좁힐 때 씁니다. */
     @Query("""

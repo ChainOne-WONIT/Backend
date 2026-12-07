@@ -19,9 +19,9 @@ import wonit.chainone.backend.domain.company.repository.CompanyRepository;
  * <pre>
  * companyRiskAssessmentJob
  *   └─ companyRiskAssessmentStep (chunk = 10)
- *        Reader    승인된 기업 id를 100개씩 읽기
- *        Processor 기업마다 AI 서버에 평가 요청 → alertCode
- *        Writer    company.alert_code 갱신
+ *        Reader    종목코드가 있는 승인 기업(id, 종목코드)을 100개씩 읽기
+ *        Processor 기업마다 AI 서버에 평가 요청 → riskScore → 경보 단계
+ *        Writer    company.alert_code를 단계 번호(0~3)로 갱신
  * </pre>
  */
 @Configuration(proxyBeanMethods = false)
@@ -51,7 +51,7 @@ public class CompanyRiskAssessmentJobConfig {
                                    AiRiskAssessmentClient aiClient,
                                    CompanyRepository companyRepository) {
         return new StepBuilder(STEP_NAME, jobRepository)
-                .<Long, RiskAssessmentResult>chunk(CHUNK_SIZE)
+                .<RiskAssessmentTarget, RiskAssessmentResult>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
                 .reader(companyIdItemReader)
                 .processor(new CompanyRiskAssessmentProcessor(aiClient))

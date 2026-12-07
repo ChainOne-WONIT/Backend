@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,42 +29,47 @@ class CompanyRiskAssessmentReaderWriterTest {
     @Autowired EntityManager entityManager;
 
     @Test
-    void readerReadsOnlyApprovedCompaniesAcrossPagesInIdOrder() {
-        Company first = company("100", CompanyStatus.APPROVED);
-        company("200", CompanyStatus.PENDING);
-        Company second = company("300", CompanyStatus.APPROVED);
-        company("400", CompanyStatus.REJECTED);
-        Company third = company("500", CompanyStatus.APPROVED);
+    void readerReadsApprovedCompaniesWithStockCodeAcrossPagesInIdOrder() {
+        Company first = company("100", CompanyStatus.APPROVED, "005930");
+        company("200", CompanyStatus.PENDING, "000660");
+        Company second = company("300", CompanyStatus.APPROVED, "035720");
+        company("400", CompanyStatus.APPROVED, null);
+        company("500", CompanyStatus.APPROVED, "");
+        Company third = company("600", CompanyStatus.APPROVED, "000270");
         entityManager.flush();
 
         // 페이지 크기를 2로 줄여 페이지가 넘어가는 경우까지 확인합니다.
         CompanyIdItemReader reader = new CompanyIdItemReader(companyRepository, CompanyStatus.APPROVED, 2);
-        List<Long> ids = new ArrayList<>();
-        for (Long id = reader.read(); id != null; id = reader.read()) {
-            ids.add(id);
+        List<RiskAssessmentTarget> targets = new ArrayList<>();
+        for (RiskAssessmentTarget target = reader.read(); target != null; target = reader.read()) {
+            targets.add(target);
         }
 
-        assertEquals(List.of(first.getId(), second.getId(), third.getId()), ids);
+        assertEquals(List.of(
+                new RiskAssessmentTarget(first.getId(), "005930"),
+                new RiskAssessmentTarget(second.getId(), "035720"),
+                new RiskAssessmentTarget(third.getId(), "000270")), targets);
         assertNull(reader.read());
     }
 
     @Test
-    void writerUpdatesAlertCodeAndIgnoresMissingCompany() {
-        Company company = company("100", CompanyStatus.APPROVED);
+    void writerSavesStageCodeAndIgnoresMissingCompany() {
+        Company company = company("100", CompanyStatus.APPROVED, "005930");
         entityManager.flush();
 
         new CompanyAlertCodeWriter(companyRepository).write(Chunk.of(
-                new RiskAssessmentResult(company.getId(), 2),
-                new RiskAssessmentResult(999_999L, 3)));
+                RiskAssessmentResult.of(company.getId(), new BigDecimal("55.10")),
+                RiskAssessmentResult.of(999_999L, new BigDecimal("70"))));
         entityManager.flush();
         entityManager.clear();
 
         assertEquals("2", companyRepository.findById(company.getId()).orElseThrow().getAlertCode());
     }
 
-    private Company company(String number, CompanyStatus status) {
+    private Company company(String number, CompanyStatus status, String stockCode) {
         Company company = Company.builder().businessNumber(number).loginId("login" + number)
-                .password("pw").companyName("기업" + number).status(status).alertCode("0").build();
+                .password("pw").companyName("기업" + number).status(status).stockCode(stockCode)
+                .alertCode("0").build();
         entityManager.persist(company);
         return company;
     }
