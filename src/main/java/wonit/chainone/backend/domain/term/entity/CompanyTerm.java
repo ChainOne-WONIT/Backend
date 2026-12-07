@@ -11,13 +11,13 @@ import wonit.chainone.backend.global.common.BaseEntity;
 @Getter
 @Entity
 @Table(name = "company_term", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"company_id", "term_id"})
+    @UniqueConstraint(columnNames = {"company_id", "term_id2"})
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CompanyTerm extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "company_term_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -25,7 +25,7 @@ public class CompanyTerm extends BaseEntity {
     private Company company;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "term_id", nullable = false)
+    @JoinColumn(name = "term_id2", nullable = false)
     private Term term;
 
     @Column(name = "is_agreed", nullable = false)
