@@ -22,6 +22,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import wonit.chainone.backend.domain.auth.service.AuthService;
+import wonit.chainone.backend.domain.auth.service.EmployeeNetworkService;
 import wonit.chainone.backend.global.handler.GlobalExceptionHandler;
 import wonit.chainone.backend.global.security.JwtTokenProvider;
 import wonit.chainone.backend.global.security.SecurityConfig;
@@ -34,6 +35,7 @@ class AuthLogoutControllerTest {
     @Autowired MockMvc mockMvc;
     @Autowired JwtEncoder jwtEncoder;
     @MockitoBean AuthService authService;
+    @MockitoBean EmployeeNetworkService employeeNetworkService;
 
     @Test
     void companyCanLogout() throws Exception {
