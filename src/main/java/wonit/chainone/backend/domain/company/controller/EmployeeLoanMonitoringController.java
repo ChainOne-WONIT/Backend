@@ -18,6 +18,7 @@ import wonit.chainone.backend.domain.company.dto.request.AlertActionRequest;
 import wonit.chainone.backend.domain.company.dto.request.CompanyEventRequest;
 import wonit.chainone.backend.domain.company.dto.response.AlertActionResponse;
 import wonit.chainone.backend.domain.company.dto.response.CompanyEventResponse;
+import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.service.AlertActionService;
 import wonit.chainone.backend.domain.company.dto.response.RiskAlertResponses.RiskAlertDetail;
 import wonit.chainone.backend.domain.company.dto.response.RiskAlertResponses.RiskAlertList;
@@ -49,6 +50,16 @@ public class EmployeeLoanMonitoringController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ApiResponse.onSuccess("이벤트 신호 목록을 조회했습니다.", eventService.events(companyName, jwt));
+    }
+
+    @GetMapping("/company-events/companies")
+    @Operation(summary = "이벤트 등록 기업 검색",
+            description = "가입 승인된 기업을 기업명 또는 사업자번호 일부로 찾습니다. 기업명 순 최대 20곳.")
+    public ApiResponse<List<CounterpartyResponse>> eventCompanies(
+            @RequestParam(required = false) String keyword,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ApiResponse.onSuccess("이벤트 등록 기업을 조회했습니다.", eventService.searchCompanies(keyword, jwt));
     }
 
     @PostMapping("/company-events")
