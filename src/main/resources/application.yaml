@@ -1,14 +1,22 @@
 spring:
   application:
     name: backend
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
+
+app:
+  datasource:
+    rds:
+      url: ${DB_URL}
+      username: ${DB_USERNAME}
+      password: ${DB_PASSWORD}
+      driver-class-name: com.mysql.cj.jdbc.Driver
+    trade:
+      url: ${TRADE_DB_URL}
+      username: ${TRADE_DB_USERNAME}
+      password: ${TRADE_DB_PASSWORD}
+      driver-class-name: com.mysql.cj.jdbc.Driver
 auth:
   employee-network:
     allowed-cidrs: ${EMPLOYEE_INTERNAL_NETWORK_CIDRS:}

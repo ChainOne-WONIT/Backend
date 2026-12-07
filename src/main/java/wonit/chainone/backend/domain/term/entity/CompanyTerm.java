@@ -46,5 +46,10 @@ public class CompanyTerm extends BaseEntity {
         this.agreed = agreed;
         this.content = content;
     }
+
+    // 선택 동의를 바꾼다. 필수 약관인지는 호출하는 쪽에서 확인한다
+    public void changeAgreement(boolean agreed) {
+        this.agreed = agreed;
+    }
 }
 

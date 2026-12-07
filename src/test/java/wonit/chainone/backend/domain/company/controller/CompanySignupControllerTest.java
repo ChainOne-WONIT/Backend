@@ -54,7 +54,8 @@ class CompanySignupControllerTest {
                                  "contactEmail":"contact@example.com",
                                  "notificationPreferences":{"orderProgressEmail":true,"orderProgressSms":true,
                                   "supplyChainRiskEmail":true,"supplyChainRiskSms":false},
-                                 "consents":[{"termId":1,"agreed":true}]}
+                                 "consents":[{"termId":1,"agreed":true}],
+                                 "payoutAccount":{"bankCode":"020","accountCode":"1005-301-999999"}}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.result.companyId").value(5))

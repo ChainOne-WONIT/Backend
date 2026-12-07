@@ -8,6 +8,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import wonit.chainone.backend.global.common.BaseEntity;
+import wonit.chainone.backend.global.exception.GeneralException;
+import wonit.chainone.backend.domain.order.exception.OrderErrorCode;
 
 @Getter
 @Entity
@@ -16,7 +18,7 @@ import wonit.chainone.backend.global.common.BaseEntity;
 public class Delivery extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "delivery_id")
     private Long id;
 
     @Column(name = "delivery_date")
@@ -40,6 +42,14 @@ public class Delivery extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
+
+    public void confirmReceipt(LocalDateTime confirmedAt, boolean automatic) {
+        if (receiptConfirmedAt != null) {
+            throw new GeneralException(OrderErrorCode.DELIVERY_STATE_CONFLICT);
+        }
+        receiptConfirmedAt = java.util.Objects.requireNonNull(confirmedAt);
+        autoConfirmed = automatic;
+    }
 
     @Builder
     public Delivery(
