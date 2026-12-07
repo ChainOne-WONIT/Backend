@@ -21,6 +21,9 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     long countByStatus(CompanyStatus status);
 
+    /** 상태별 기업 최근 신청 순 (운영 알림: 가입 승인 대기) */
+    List<Company> findByStatusOrderByCreatedAtDescIdDesc(CompanyStatus status, Pageable pageable);
+
     /** 기업명에 검색어가 들어간 기업 id. trade DB 조회 대상을 좁힐 때 씁니다. */
     @Query("""
             select c.id from Company c

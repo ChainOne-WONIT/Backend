@@ -54,9 +54,11 @@ public interface LogRepository extends JpaRepository<Log, Long> {
     @Query("""
             select l from Log l left join fetch l.company
             where l.employee.id = :employeeId
+              and l.actionType <> wonit.chainone.backend.domain.log.enums.LogActionType.READ_MESSAGE
               and (:since is null or l.createdAt >= :since)
             order by l.createdAt desc, l.id desc
             """)
+    // 알림 읽음(READ_MESSAGE)은 내 처리 기록에 넣지 않는다
     List<Log> findMyLogs(@Param("employeeId") Long employeeId,
                          @Param("since") LocalDateTime since,
                          Pageable pageable);
