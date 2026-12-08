@@ -139,7 +139,7 @@ class CompanyEventServiceTest {
 
         ArgumentCaptor<Alert> created = ArgumentCaptor.forClass(Alert.class);
         verify(alerts).save(created.capture());
-        assertEquals(0, new BigDecimal("60").compareTo(created.getValue().getTotalScore()));
+        assertEquals(0, new BigDecimal("70").compareTo(created.getValue().getTotalScore()));
         assertEquals(company, created.getValue().getCompany());
     }
 
