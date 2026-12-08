@@ -8,9 +8,9 @@ import wonit.chainone.backend.domain.company.client.AiRiskAssessmentClient;
 import wonit.chainone.backend.domain.company.client.RiskAssessmentException;
 
 /**
- * 기업의 종목코드로 AI 서버에 위험 점수를 요청하고, 점수를 경보 단계로 바꿉니다.
+ * 기업의 종목코드로 AI 서버에 위험 점수를 요청하고, 점수를 0~100 정수로 바꿉니다.
  * <ul>
- *   <li>성공: 점수와 단계를 Writer로 넘깁니다.</li>
+ *   <li>성공: 점수를 Writer로 넘깁니다.</li>
  *   <li>종목코드가 6자리 숫자가 아님: AI를 호출하지 않고 건너뜁니다.</li>
  *   <li>이 기업만의 실패(422, 500, 404, 타임아웃 등): null을 돌려줘 이 기업을 건너뜁니다.
  *       기존 alert_code는 그대로 남고, Step의 filterCount에 집계됩니다.</li>

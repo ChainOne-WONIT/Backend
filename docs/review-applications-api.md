@@ -14,8 +14,10 @@ first.
 `totalPages`. Each `content` row has `limitApplicationId`,
 `supplierCompanyName`, `buyerCompanyName`, `createdAt`, `defaultProbability`,
 `gradeStatus`, `status`, `approvedAmount`, `endDate`, and `excludeReason`.
-`defaultProbability` is a ratio (for example, `0.094` means 9.4%). The grade is
-the supplier's latest grade with `trigger_type = APPLICATION`.
+`defaultProbability` is a ratio (for example, `0.094` means 9.4%) taken from the
+supplier's latest grade with `trigger_type = APPLICATION`. `gradeStatus` comes
+from the supplier's AI risk score (`company.alert_code`, 0-100): `STABLE` below
+40, `WATCH` from 40, `EXCLUDED` from 70. It is `null` before the first score.
 
 `approvedAmount` and `endDate` are populated only for approved applications
 with a linked credit limit. `excludeReason` is populated only for rejected
@@ -36,7 +38,10 @@ receiving `account`, consent count and latest agreement time, five eligibility
 or reject `decision`. Where the source data is absent, the corresponding value
 is `null` (or an empty array). In particular, the closure check is `null`
 because there is no source column; grade `factors` is empty because individual
-factor contributions are not stored. Grade thresholds are 4% and 8%.
+factor contributions are not stored. `grade.score` is the AI risk score and
+`grade.gradeStatus` follows it; the thresholds `stableBelow` and `excludeFrom`
+are 40 and 70 points. `defaultProbability` and `explanation` come from the
+latest application grade and are `null` without one.
 
 The basis order is the order linked by `limit_application.basis_order_id`.
 Applications without this link return a null order and empty chain path.

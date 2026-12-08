@@ -14,7 +14,8 @@ public record LoanSummaryResponse(
             long reviewPending,
             long loanPending,
             long alertCompanies,
-            long cautionCompanies
+            /** 위험 단계(70점 이상) 경보가 있는 기업 수 */
+            long dangerCompanies
     ) {
     }
 

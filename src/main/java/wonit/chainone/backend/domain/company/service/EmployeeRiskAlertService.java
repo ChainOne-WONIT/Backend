@@ -33,8 +33,7 @@ import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.exception.LoanMonitoringErrorCode;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
-import wonit.chainone.backend.domain.credit.entity.Grade;
-import wonit.chainone.backend.domain.credit.repository.GradeRepository;
+import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.service.EmployeeResolver;
 import wonit.chainone.backend.domain.loan.exception.LoanErrorCode;
@@ -57,18 +56,18 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @Transactional(readOnly = true)
 public class EmployeeRiskAlertService {
     static final Weights WEIGHTS = new Weights(40, 20, 20, 10, CompanyEventService.EVENT_WEIGHT.intValue());
-    static final Stages STAGES = new Stages(AlertStage.WATCH.getMinimumScore().intValue(),
-            AlertStage.CAUTION.getMinimumScore().intValue(), AlertStage.ALERT.getMinimumScore().intValue());
+    static final Stages STAGES = new Stages(AlertStage.CAUTION.getMinimumScore().intValue(),
+            AlertStage.DANGER.getMinimumScore().intValue());
     /** 전이를 따라 올라가는 최대 단계 */
     static final int MAX_DISTANCE = 3;
     static final List<String> VIEW_REASONS = List.of("승인 심사", "사후관리", "고객 문의 대응");
     static final List<String> IMMEDIATE_EVENTS = List.of("부도", "회생", "휴업", "폐업");
     private static final Pattern POINTS = Pattern.compile("\\s*\\(\\+(\\d+)\\)\\s*$");
+    private static final Pattern AI_SCORE = Pattern.compile("(\\d+)점");
 
     private final AlertRepository alertRepository;
     private final OrderNetworkRepository orderRepository;
     private final EmployeeLoanQueryRepository loanRepository;
-    private final GradeRepository gradeRepository;
     private final LogRepository logRepository;
     private final EmployeeResolver employeeResolver;
     private final CompanyRepository companyRepository;
@@ -77,7 +76,7 @@ public class EmployeeRiskAlertService {
         employeeResolver.require(jwt);
         LocalDateTime now = LocalDateTime.now();
         List<Alert> active = alertRepository.findActivePreview(now, PageRequest.of(0, 500)).stream()
-                .filter(alert -> AlertStage.of(alert.getTotalScore()) != AlertStage.NORMAL)
+                .filter(alert -> AlertStage.isAlert(alert.getTotalScore()))
                 .toList();
         Map<Long, List<Action>> actions = actions(active.stream().map(Alert::getId).toList());
         List<RiskAlert> alerts = active.stream()
@@ -92,7 +91,7 @@ public class EmployeeRiskAlertService {
                 + logRepository.countByActionTypeSince(LogActionType.REGISTER_EVENT, weekAgo);
         Stats stats = new Stats(
                 alerts.stream().map(RiskAlert::companyId).distinct().count(),
-                alerts.stream().filter(alert -> stageOrder(alert.stage()) >= stageOrder("주의")).count(),
+                alerts.stream().filter(alert -> AlertStage.DANGER.getLabel().equals(alert.stage())).count(),
                 newSignals,
                 logRepository.countByActionTypeSince(LogActionType.ALERT_ACTION, weekAgo));
         return new RiskAlertList(stats, STAGES, WEIGHTS, alerts);
@@ -141,6 +140,11 @@ public class EmployeeRiskAlertService {
 
     /** "상환 지연 12일 (+20)" → 상환 지연 신호 20점. 점수 표시가 없으면 종류별 가중치를 쓴다 */
     static Signal signal(String line) {
+        if (Alert.isAiReason(line)) {
+            Matcher score = AI_SCORE.matcher(line);
+            int points = score.find() ? Integer.parseInt(score.group(1)) : 0;
+            return new Signal("aiScore", label("aiScore"), line.trim(), points);
+        }
         String kind = line.startsWith("이벤트") ? "event"
                 : line.contains("상환") ? "repayDelay"
                 : line.contains("지급") || line.contains("대금") ? "payDelay"
@@ -169,6 +173,7 @@ public class EmployeeRiskAlertService {
             case "repayDelay" -> "상환 지연";
             case "orderDrop" -> "발주 급감";
             case "deliveryDelay" -> "납품 지연";
+            case "aiScore" -> "AI 위험 평가";
             default -> "이벤트";
         };
     }
@@ -241,9 +246,12 @@ public class EmployeeRiskAlertService {
             if (buyers.isEmpty()) {
                 break;
             }
-            // 발주는 거래 DB에 있어 기업 이름은 RDS에서 따로 읽는다
-            companyRepository.findAllById(buyers.keySet())
-                    .forEach(company -> buyers.put(company.getId(), company.getCompanyName()));
+            // 발주는 거래 DB에 있어 기업 이름과 위험평가 점수는 RDS에서 따로 읽는다
+            Map<Long, GradeStatus> grades = new HashMap<>();
+            companyRepository.findAllById(buyers.keySet()).forEach(company -> {
+                buyers.put(company.getId(), company.getCompanyName());
+                grades.put(company.getId(), AlertStage.gradeOf(company.getAlertCode()));
+            });
             Map<Long, BigDecimal> purchases = new HashMap<>();
             for (Order order : orderRepository.findActiveByBuyers(buyers.keySet())) {
                 purchases.merge(order.getBuyerId(), amount(order), BigDecimal::add);
@@ -252,10 +260,7 @@ public class EmployeeRiskAlertService {
             for (Object[] row : loanRepository.sumOutstandingByCompanies(buyers.keySet())) {
                 exposure.put((Long) row[0], (BigDecimal) row[1]);
             }
-            Map<Long, Grade> grades = new HashMap<>();
-            for (Grade grade : gradeRepository.findLatestByCompanyIds(buyers.keySet())) {
-                grades.put(grade.getCompany().getId(), grade);
-            }
+
             for (var entry : buyers.entrySet()) {
                 Long id = entry.getKey();
                 BigDecimal total = purchases.getOrDefault(id, BigDecimal.ZERO);
@@ -263,9 +268,8 @@ public class EmployeeRiskAlertService {
                         .divide(total, 0, RoundingMode.HALF_UP).intValue();
                 int risk = Math.round(riskFromBelow.getOrDefault(id, 0) * dependency / 100f);
                 risks.put(id, risk);
-                Grade grade = grades.get(id);
                 result.add(new Propagation(id, entry.getValue(), distance, dependency,
-                        exposure.getOrDefault(id, BigDecimal.ZERO), grade == null ? null : grade.getGradeStatus(), risk));
+                        exposure.getOrDefault(id, BigDecimal.ZERO), grades.get(id), risk));
             }
             seen.addAll(buyers.keySet());
             level = buyers.keySet();

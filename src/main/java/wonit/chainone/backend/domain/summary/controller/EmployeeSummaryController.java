@@ -30,7 +30,7 @@ public class EmployeeSummaryController {
 
     @GetMapping("/loan")
     @Operation(summary = "여신 대시보드 업무 현황 조회",
-            description = "공통 항목 + 주의 이상 기업 수, 대출 잔액 합계")
+            description = "공통 항목 + 위험(70점 이상) 기업 수, 대출 잔액 합계")
     public ApiResponse<LoanSummaryResponse> loan(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.onSuccess("여신 업무 현황을 조회했습니다.", summaryService.loan(jwt));
     }

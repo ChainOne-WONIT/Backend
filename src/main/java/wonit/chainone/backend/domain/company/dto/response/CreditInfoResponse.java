@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.entity.Company;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
 
@@ -22,12 +23,13 @@ public record CreditInfoResponse(
 ) {
     private static final BigDecimal PERCENT = BigDecimal.valueOf(100);
 
+    /** 등급은 AI 위험평가 점수(company.alert_code)로 정하고, 추정 부실확률은 최근 등급 기록에서 가져온다 */
     public static CreditInfoResponse of(CreditInfo creditInfo, Company company, Grade grade) {
         return new CreditInfoResponse(
                 creditInfo.getId(),
                 creditInfo.getCompanyId(),
                 company.getCompanyName(),
-                grade == null ? null : grade.getGradeStatus(),
+                AlertStage.gradeOf(company.getAlertCode()),
                 grade == null ? null : grade.getDefaultProbability(),
                 creditInfo.getBusinessYears(),
                 creditInfo.getRevenue(),

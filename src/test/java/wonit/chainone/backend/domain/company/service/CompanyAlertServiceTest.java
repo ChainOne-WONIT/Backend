@@ -75,7 +75,7 @@ class CompanyAlertServiceTest {
         assertNull(current.endAt());
 
         AlertItem resolved = response.resolved().get(0);
-        assertEquals("관심", resolved.stage());
+        assertEquals("주의", resolved.stage());
         assertEquals(List.of("지급 지연이 해소되었습니다."), resolved.reasons());
         assertNull(resolved.impact());
         assertEquals(LocalDateTime.of(2026, 11, 10, 0, 0), resolved.endAt());
@@ -86,7 +86,7 @@ class CompanyAlertServiceTest {
         when(orders.findCounterpartyIds(1L, CompanyAlertService.EXCLUDED_ORDER_STATUSES))
                 .thenReturn(List.of(2L, 3L));
         when(alerts.findCurrentByCompanies(List.of(2L, 3L), NOW)).thenReturn(List.of(
-                alert(5L, dongjin, "65", null, null), alert(6L, cheongun, "40", null, null)));
+                alert(5L, dongjin, "75", null, null), alert(6L, cheongun, "40", null, null)));
         when(alerts.findResolvedByCompanies(any(), any(), any())).thenReturn(List.of());
         when(companyTerms.findAgreedByCompanies(any())).thenReturn(List.of());
         when(orders.findWithCounterparties(1L, List.of(2L, 3L), CompanyAlertService.IN_PROGRESS_ORDER_STATUSES))
@@ -94,7 +94,7 @@ class CompanyAlertServiceTest {
 
         CompanyAlertResponse response = service.alerts(1L, NOW);
 
-        assertEquals("경보", response.current().get(0).stage());
+        assertEquals("위험", response.current().get(0).stage());
         assertEquals("진행 중인 발주 2건 1억 5,000만 원", response.current().get(0).impact());
         assertTrue(response.current().get(0).reasons().isEmpty());
         assertNull(response.current().get(1).impact());
@@ -113,6 +113,14 @@ class CompanyAlertServiceTest {
     }
 
     @Test
+    void hidesAiScoreReasonFromCounterparties() {
+        String reasons = "AI 위험 평가 73점\n대금 지급 지연 5일 (+10)";
+
+        assertEquals(List.of("대금 지급 지연 5일 (+10)"),
+                CompanyAlertService.visibleReasons(reasons, Set.of("FINANCIAL_INFO", "CREDIT_INFO")));
+    }
+
+    @Test
     void consentWithoutTypeCodeIsReadFromTermTitle() {
         when(orders.findCounterpartyIds(1L, CompanyAlertService.EXCLUDED_ORDER_STATUSES)).thenReturn(List.of(2L));
         when(alerts.findCurrentByCompanies(List.of(2L), NOW)).thenReturn(List.of());
@@ -124,7 +132,7 @@ class CompanyAlertServiceTest {
         CompanyAlertResponse response = service.alerts(1L, NOW);
 
         assertEquals(List.of("이벤트: 신용등급 하락 (2026-11-01)"), response.resolved().get(0).reasons());
-        assertEquals("정상", response.resolved().get(0).stage());
+        assertEquals("안정", response.resolved().get(0).stage());
     }
 
     @Test

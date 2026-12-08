@@ -224,6 +224,7 @@ class EmployeeReviewServiceTest {
         when(companies.findById(2L)).thenReturn(Optional.of(buyer));
         when(companies.findById(1L)).thenReturn(Optional.of(applicant));
         LocalDateTime calculatedAt = LocalDateTime.of(2026, 11, 20, 9, 0);
+        applicant.updateAlertCode(25); // 등급은 AI 위험평가 점수로 정한다: 40점 미만 → STABLE(안정)
         Grade grade = Grade.builder().company(applicant).gradeStatus(GradeStatus.STABLE)
                 .defaultProbability(new BigDecimal("0.031")).calculatedAt(calculatedAt)
                 .triggerType(GradeTriggerType.APPLICATION).explanation("정상").build();
@@ -248,6 +249,9 @@ class EmployeeReviewServiceTest {
         assertEquals("신청기업", response.supplierCompanyName());
         assertEquals("123", response.account().accountCode());
         assertEquals(GradeStatus.STABLE, response.grade().gradeStatus());
+        assertEquals(25, response.grade().score());
+        assertEquals(40, response.grade().stableBelow());
+        assertEquals(70, response.grade().excludeFrom());
         assertEquals(new BigDecimal("0.031"), response.grade().defaultProbability());
         assertEquals(1, response.consentCount());
         assertEquals(LocalDateTime.of(2026, 11, 20, 10, 0), response.consentAgreedAt());

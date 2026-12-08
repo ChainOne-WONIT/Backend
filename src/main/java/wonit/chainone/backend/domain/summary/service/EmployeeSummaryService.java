@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
@@ -34,8 +35,8 @@ public class EmployeeSummaryService {
             LimitApplicationStatus.REVIEWING,
             LimitApplicationStatus.PENDING_GUARANTEE);
 
-    // 여신 대시보드 "주의 이상" 기준 경보 점수(관심 40 · 주의 50 · 경보 60). 설정값 API가 생기면 그쪽에서 받는다
-    private static final BigDecimal CAUTION_MIN_SCORE = new BigDecimal("50");
+    // 여신 대시보드 "위험" 기준 경보 점수(주의 40 · 위험 70). 설정값 API가 생기면 그쪽에서 받는다
+    private static final BigDecimal DANGER_MIN_SCORE = AlertStage.DANGER.getMinimumScore();
 
     private final LimitApplicationRepository applicationRepository;
     private final LoanRepository loanRepository;
@@ -90,7 +91,7 @@ public class EmployeeSummaryService {
                 new LoanSummaryResponse.Counts(
                         common.signupPending(), common.reviewPending(), common.loanPending(),
                         common.alertCompanies(),
-                        alertRepository.countActiveCompaniesWithScoreAtLeast(now, CAUTION_MIN_SCORE)),
+                        alertRepository.countActiveCompaniesWithScoreAtLeast(now, DANGER_MIN_SCORE)),
                 new LoanSummaryResponse.Product(guaranteeSupplyTotal, common.approvedLimitSum(),
                         loanRepository.sumOutstandingLoanAmount()));
     }

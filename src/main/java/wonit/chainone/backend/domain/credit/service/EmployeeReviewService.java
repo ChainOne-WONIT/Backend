@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
@@ -136,19 +137,14 @@ public class EmployeeReviewService {
 
         List<LimitApplication> pending = applicationRepository.findPendingPreview(
                 PENDING_STATUSES, range.fromAt(), range.untilAt(), range.companyName(), PageRequest.of(0, 3));
-        Map<Long, Grade> pendingGrades = latestAnyGrades(
-                pending.stream().map(a -> a.getSupplierCompany().getId()).toList());
         List<ReviewDashboardApplicationSummary> pendingItems = pending.stream()
-                .map(a -> dashboardSummary(a, pendingGrades, firstApproved(pending))).toList();
+                .map(a -> dashboardSummary(a, firstApproved(pending))).toList();
 
         List<Alert> activeAlerts = alertRepository.findActivePreview(now, PageRequest.of(0, 3));
-        List<Long> riskCompanyIds = activeAlerts.stream().map(a -> a.getCompany().getId()).toList();
-        Map<Long, Grade> riskGrades = latestAnyGrades(riskCompanyIds);
         List<ReviewDashboardResponse.RiskCompany> riskCompanies = activeAlerts.stream()
                 .map(alert -> new ReviewDashboardResponse.RiskCompany(
                         alert.getCompany().getId(), alert.getCompany().getCompanyName(),
-                        alert.getTotalScore(), riskGrades.containsKey(alert.getCompany().getId())
-                                ? riskGrades.get(alert.getCompany().getId()).getGradeStatus() : null,
+                        alert.getTotalScore(), AlertStage.gradeOf(alert.getCompany().getAlertCode()),
                         alert.getReasons()))
                 .toList();
 
@@ -253,14 +249,6 @@ public class EmployeeReviewService {
                         (first, ignored) -> first));
     }
 
-    private Map<Long, Grade> latestAnyGrades(List<Long> companyIds) {
-        if (companyIds.isEmpty()) {
-            return Map.of();
-        }
-        return gradeRepository.findRecentAnyForCompanies(companyIds).stream()
-                .collect(Collectors.toMap(g -> g.getCompany().getId(), g -> g,
-                        (first, ignored) -> first));
-    }
 
     /** 업체 ID → 그 업체가 처음 최종 승인받은 신청 ID */
     private Map<Long, Long> firstApproved(List<LimitApplication> applications) {
@@ -282,13 +270,12 @@ public class EmployeeReviewService {
     }
 
     private ReviewDashboardApplicationSummary dashboardSummary(
-            LimitApplication application, Map<Long, Grade> grades, Map<Long, Long> firstApproved) {
-        Grade grade = grades.get(application.getSupplierCompany().getId());
+            LimitApplication application, Map<Long, Long> firstApproved) {
         return new ReviewDashboardApplicationSummary(
                 application.getId(), application.getApplicationNumber(),
                 application.getSupplierCompany().getId(), application.getSupplierCompany().getCompanyName(),
                 application.getBuyerCompany().getCompanyName(), application.getCreatedAt(),
-                grade == null ? null : grade.getGradeStatus(), application.getStatus(),
+                AlertStage.gradeOf(application.getSupplierCompany().getAlertCode()), application.getStatus(),
                 reviewKind(application, firstApproved));
     }
 
@@ -300,7 +287,7 @@ public class EmployeeReviewService {
                 application.getId(), application.getSupplierCompany().getCompanyName(),
                 application.getBuyerCompany().getCompanyName(), application.getCreatedAt(),
                 grade == null ? null : grade.getDefaultProbability(),
-                grade == null ? null : grade.getGradeStatus(), application.getStatus(),
+                AlertStage.gradeOf(application.getSupplierCompany().getAlertCode()), application.getStatus(),
                 application.getStatus() == LimitApplicationStatus.APPROVED && limit != null
                         ? limit.getApprovedAmount() : null,
                 application.getStatus() == LimitApplicationStatus.APPROVED && limit != null
@@ -340,9 +327,7 @@ public class EmployeeReviewService {
                 application.getStatus(), new ReviewApplicationDetailResponse.AccountInfo(
                         application.getAccount().getBankCode(), application.getAccount().getAccountCode()),
                 consents.size(), agreedAt, checks,
-                grade == null ? null : new ReviewApplicationDetailResponse.GradeInfo(
-                        grade.getDefaultProbability(), grade.getGradeStatus(), grade.getExplanation(),
-                        List.of(), 4, 8),
+                gradeInfo(application.getSupplierCompany().getAlertCode(), grade),
                 order == null ? null : new ReviewApplicationDetailResponse.OrderInfo(
                         order.getId(), order.getOrderNumber(), order.getItemName(), order.getOrderAmount(),
                         order.getDeliveryDueDate(), order.getQuantity(), order.getDeliveryLocation(),
@@ -352,6 +337,20 @@ public class EmployeeReviewService {
                 decision == null ? null : new ReviewApplicationDetailResponse.DecisionInfo(
                         decision.getReason(), decision.getEmployee().getId(), decision.getCreatedAt()),
                 reviewKind);
+    }
+
+    /**
+     * 등급은 AI 위험평가 점수(alert_code)로 정하고(안정 0~39 · 주의 40~69 · 위험 70~100),
+     * 추정 부실확률과 판정 설명은 신청 때 남은 등급 기록에서 가져온다. 둘 다 없으면 null이다.
+     */
+    private ReviewApplicationDetailResponse.GradeInfo gradeInfo(Integer score, Grade grade) {
+        if (score == null && grade == null) {
+            return null;
+        }
+        return new ReviewApplicationDetailResponse.GradeInfo(
+                grade == null ? null : grade.getDefaultProbability(), AlertStage.gradeOf(score), score,
+                grade == null ? null : grade.getExplanation(), List.of(),
+                AlertStage.CAUTION.getMinimumScore().intValue(), AlertStage.DANGER.getMinimumScore().intValue());
     }
 
     private Boolean clear(Boolean negativeFlag) {

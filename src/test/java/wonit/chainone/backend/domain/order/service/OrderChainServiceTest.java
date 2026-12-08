@@ -80,7 +80,7 @@ class OrderChainServiceTest {
         when(loans.sumRepaidPrincipalByLoanIds(anyCollection())).thenReturn(List.<Object[]>of(
                 new Object[]{1L, new BigDecimal("100000000")}));
         when(alerts.findActiveByCompanyIds(anyCollection(), any(LocalDateTime.class))).thenReturn(List.of(
-                alert(cheongun, "45"), alert(dongjin, "52"), alert(dongjin, "30")));
+                alert(cheongun, "45"), alert(dongjin, "75"), alert(dongjin, "30")));
 
         List<OrderChainResponse> result = service.chains(null, null, jwt);
 
@@ -94,7 +94,7 @@ class OrderChainServiceTest {
         assertEquals(new BigDecimal("480000000"), main.loanBalance());
         assertEquals(List.of("시작 기업", "1차", "2차", "3차"),
                 main.nodes().stream().map(OrderChainResponse.Node::tier).toList());
-        assertEquals(List.of("정상", "정상", "관심", "주의"),
+        assertEquals(List.of("안정", "안정", "주의", "위험"),
                 main.nodes().stream().map(OrderChainResponse.Node::alertStage).toList());
         assertEquals(List.of(1001L, 1002L, 1003L),
                 main.orders().stream().map(OrderChainResponse.ChainOrder::orderId).toList());

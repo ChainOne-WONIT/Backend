@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 import wonit.chainone.backend.domain.company.client.AiRiskAssessmentClient;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 
 /**
@@ -20,8 +21,8 @@ import wonit.chainone.backend.domain.company.repository.CompanyRepository;
  * companyRiskAssessmentJob
  *   └─ companyRiskAssessmentStep (chunk = 10)
  *        Reader    종목코드가 있는 승인 기업(id, 종목코드)을 100개씩 읽기
- *        Processor 기업마다 AI 서버에 평가 요청 → riskScore → 경보 단계
- *        Writer    company.alert_code를 단계 번호(0~3)로 갱신
+ *        Processor 기업마다 AI 서버에 평가 요청 → riskScore → 0~100 정수 점수
+ *        Writer    company.alert_code를 점수로 갱신하고, 주의 기준(40점)을 넘나들 때 경보를 만들거나 해제
  * </pre>
  */
 @Configuration(proxyBeanMethods = false)
@@ -55,13 +56,14 @@ public class CompanyRiskAssessmentJobConfig {
                                    @Qualifier("rdsTransactionManager") PlatformTransactionManager transactionManager,
                                    CompanyIdItemReader companyIdItemReader,
                                    AiRiskAssessmentClient aiClient,
-                                   CompanyRepository companyRepository) {
+                                   CompanyRepository companyRepository,
+                                   AlertRepository alertRepository) {
         return new StepBuilder(STEP_NAME, jobRepository)
                 .<RiskAssessmentTarget, RiskAssessmentResult>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
                 .reader(companyIdItemReader)
                 .processor(new CompanyRiskAssessmentProcessor(aiClient))
-                .writer(new CompanyAlertCodeWriter(companyRepository))
+                .writer(new CompanyAlertCodeWriter(companyRepository, alertRepository))
                 .build();
     }
 

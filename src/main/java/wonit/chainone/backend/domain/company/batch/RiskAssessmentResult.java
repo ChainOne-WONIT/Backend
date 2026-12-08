@@ -1,16 +1,19 @@
 package wonit.chainone.backend.domain.company.batch;
 
 import java.math.BigDecimal;
-import wonit.chainone.backend.domain.company.enums.AlertStage;
+import java.math.RoundingMode;
 
 /**
  * Processor가 AI 서버에서 받은 평가 결과를 Writer에 넘길 때 씁니다.
  *
- * @param riskScore AI 모델이 산출한 위험 점수
- * @param stage 점수를 경보 단계 기준(관심 40 · 주의 50 · 경보 60)으로 바꾼 단계
+ * @param score AI 모델이 산출한 위험 점수를 소수 첫째 자리에서 반올림하고 0~100으로 자른 값
  */
-public record RiskAssessmentResult(Long companyId, BigDecimal riskScore, AlertStage stage) {
+public record RiskAssessmentResult(Long companyId, int score) {
+    static final int MIN_SCORE = 0;
+    static final int MAX_SCORE = 100;
+
     public static RiskAssessmentResult of(Long companyId, BigDecimal riskScore) {
-        return new RiskAssessmentResult(companyId, riskScore, AlertStage.of(riskScore));
+        int rounded = riskScore.setScale(0, RoundingMode.HALF_UP).intValue();
+        return new RiskAssessmentResult(companyId, Math.max(MIN_SCORE, Math.min(MAX_SCORE, rounded)));
     }
 }

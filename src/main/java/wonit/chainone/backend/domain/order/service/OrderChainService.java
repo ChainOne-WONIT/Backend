@@ -185,7 +185,7 @@ public class OrderChainService {
             Company company = companies.get(i);
             nodes.add(new OrderChainResponse.Node(company.getId(), company.getCompanyName(),
                     i == 0 ? ROOT_TIER : i + "차",
-                    stages.getOrDefault(company.getId(), AlertStage.NORMAL).getLabel()));
+                    stages.getOrDefault(company.getId(), AlertStage.STABLE).getLabel()));
         }
 
         BigDecimal loanBalance = BigDecimal.ZERO;

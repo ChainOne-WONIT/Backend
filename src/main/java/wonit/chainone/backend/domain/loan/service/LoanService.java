@@ -14,8 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.credit.entity.Grade;
-import wonit.chainone.backend.domain.credit.repository.GradeRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
 import wonit.chainone.backend.domain.loan.dto.response.LoanDetailResponse;
@@ -40,7 +38,6 @@ public class LoanService {
     private static final Set<String> VIEW_REASONS = Set.of("승인 심사", "사후관리", "고객 문의 대응");
 
     private final LoanRepository loanRepository;
-    private final GradeRepository gradeRepository;
     private final EmployeeRepository employeeRepository;
     private final LogRepository logRepository;
     private final OrderRepository orderRepository;
@@ -112,10 +109,7 @@ public class LoanService {
                 .employee(employee)
                 .build());
 
-        Grade latestGrade = gradeRepository.findLatestByCompanyIds(List.of(company.getId())).stream()
-                .findFirst()
-                .orElse(null);
-        return LoanDetailResponse.of(loan, order, company, latestGrade);
+        return LoanDetailResponse.of(loan, order, company);
     }
 
     private Set<LoanStatus> parseStatuses(String status) {

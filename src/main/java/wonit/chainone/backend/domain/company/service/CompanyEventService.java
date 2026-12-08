@@ -15,6 +15,7 @@ import wonit.chainone.backend.domain.company.dto.response.CounterpartyResponse;
 import wonit.chainone.backend.domain.company.entity.Alert;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CompanyEvent;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.enums.CompanyEventType;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 import wonit.chainone.backend.domain.company.exception.LoanMonitoringErrorCode;
@@ -33,8 +34,8 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class CompanyEventService {
-    // 경보 단계 기준(관심 40 · 주의 50 · 경보 60)과 이벤트 가중치. 설정값 테이블이 생기면 그쪽에서 받는다
-    static final BigDecimal ALERT_STAGE_SCORE = new BigDecimal("60");
+    // 즉시 경보 점수는 위험 단계 기준(70점)이다. 이벤트 가중치와 함께 설정값 테이블이 생기면 그쪽에서 받는다
+    static final BigDecimal ALERT_STAGE_SCORE = AlertStage.DANGER.getMinimumScore();
     static final BigDecimal EVENT_WEIGHT = new BigDecimal("30");
     static final BigDecimal MAX_SCORE = new BigDecimal("100");
     // 이벤트 등록 화면의 기업 검색 결과 최대 개수
@@ -91,7 +92,7 @@ public class CompanyEventService {
 
     /**
      * 이벤트를 그 기업의 진행 중인 경보 점수에 반영한다. 진행 중인 경보가 없으면 새로 만든다.
-     * 부도·회생 신청·휴업·폐업은 점수와 관계없이 경보 단계(60점) 이상으로 올리고,
+     * 부도·회생 신청·휴업·폐업은 점수와 관계없이 위험 단계(70점) 이상으로 올리고,
      * 체납·신용등급 하락은 이벤트 가중치를 더한다(최대 100점). 합병은 점수에 넣지 않는다.
      */
     private void applyToAlert(Company company, CompanyEvent event) {
@@ -100,8 +101,9 @@ public class CompanyEventService {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
+        // 잠금을 기다리는 동안 배치가 경보를 해제했을 수 있으니, 잠근 뒤 다시 진행 중인지 확인한다
         Alert alert = alertRepository.findActiveByCompanyForUpdate(company.getId(), now, PageRequest.of(0, 1))
-                .stream().findFirst()
+                .stream().filter(candidate -> candidate.isActive(LocalDateTime.now())).findFirst()
                 .orElseGet(() -> alertRepository.save(Alert.builder()
                         .company(company).totalScore(BigDecimal.ZERO).build()));
         BigDecimal current = alert.getTotalScore() == null ? BigDecimal.ZERO : alert.getTotalScore();

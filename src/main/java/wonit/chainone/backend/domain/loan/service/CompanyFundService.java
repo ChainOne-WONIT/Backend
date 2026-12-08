@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.account.entity.Account;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
 import wonit.chainone.backend.domain.credit.entity.Grade;
@@ -396,21 +397,22 @@ public class CompanyFundService {
     }
 
     /**
-     * 최근 등급. 신용위험 점수(0~100)는 저장된 값이 없어 예측 부실확률로 환산한다:
-     * 점수 = 부실확률(%) × 7.5 (관심 기준 4% → 30점, 제외 기준 8% → 60점), 0~100으로 자른다.
+     * 신용위험 평가. 점수와 등급은 AI 위험평가 점수(company.alert_code)로 정한다(안정 0~39 · 주의 40~69 · 위험 70~100).
+     * 아직 평가 전(alert_code가 null)이면 null이다.
+     * 추정 부실확률과 판정 근거는 최근 등급 기록에서 가져오고, 기록이 없으면 0과 빈 목록이다.
      * 판정 근거는 explanation을 줄(또는 쉼표)마다 나눠 쓴다. "good:" / "warn:" 머리말이 있으면 그대로 따르고,
      * 없으면 위험을 낮추는 표현(없음·안정·낮음 등)이 들어간 줄을 good, 나머지를 warn으로 본다.
      */
     private FundGrade grade(Long companyId) {
-        Grade grade = gradeRepository.findLatestByCompanyIds(List.of(companyId)).stream().findFirst().orElse(null);
-        if (grade == null) {
+        Integer score = companyRepository.findById(companyId).map(Company::getAlertCode).orElse(null);
+        if (score == null) {
             return null;
         }
-        BigDecimal pd = grade.getDefaultProbability() == null ? BigDecimal.ZERO
+        Grade grade = gradeRepository.findLatestByCompanyIds(List.of(companyId)).stream().findFirst().orElse(null);
+        BigDecimal pd = grade == null || grade.getDefaultProbability() == null ? BigDecimal.ZERO
                 : grade.getDefaultProbability().setScale(1, RoundingMode.HALF_UP);
-        int score = Math.max(0, Math.min(100, pd.multiply(new BigDecimal("7.5")).setScale(0, RoundingMode.HALF_UP).intValue()));
         List<Reason> reasons = new ArrayList<>();
-        String explanation = grade.getExplanation();
+        String explanation = grade == null ? null : grade.getExplanation();
         if (explanation != null) {
             for (String line : explanation.split("\\R|,")) {
                 String text = line.trim();
@@ -426,6 +428,6 @@ public class CompanyFundService {
                 }
             }
         }
-        return new FundGrade(grade.getGradeStatus(), pd, score, reasons);
+        return new FundGrade(AlertStage.gradeOf(score), pd, score, reasons);
     }
 }

@@ -111,7 +111,7 @@ public class EmployeeMessageService {
             AlertStage stage = AlertStage.of(alert.getTotalScore());
             messages.add(new EmployeeMessageResponse(
                     ALERT + "-" + alert.getId(), alert.getCreatedAt(), "리스크 " + stage.getLabel(),
-                    stage == AlertStage.CAUTION || stage == AlertStage.ALERT,
+                    stage == AlertStage.DANGER,
                     alert.getCompany().getCompanyName(),
                     score(alert) + (alert.getReasons() == null || alert.getReasons().isBlank()
                             ? "" : " · " + alert.getReasons()),
