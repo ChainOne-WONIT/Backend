@@ -50,8 +50,7 @@ class CompanySignupControllerTest {
                                 {"businessNumber":"1234567890","loginId":"company1","password":"Abcd123!",
                                  "passwordConfirm":"Abcd123!","companyName":"테스트 기업","ceoName":"대표자",
                                  "industry":"AUTO_PARTS","postalCode":"12345","address":"서울특별시",
-                                 "addressDetail":"101호","contactName":"담당자","contactPhone":"01012345678",
-                                 "contactEmail":"contact@example.com",
+                                 "addressDetail":"101호",
                                  "notificationPreferences":{"orderProgressEmail":true,"orderProgressSms":true,
                                   "supplyChainRiskEmail":true,"supplyChainRiskSms":false},
                                  "consents":[{"termId":1,"agreed":true}],
@@ -85,8 +84,7 @@ class CompanySignupControllerTest {
                                 {"businessNumber":"1234567890","loginId":"company1","password":"secret",
                                  "passwordConfirm":"secret","companyName":"테스트 기업","ceoName":"대표자",
                                  "industry":"제조업","postalCode":"12345","address":"서울특별시",
-                                 "addressDetail":"101호","contactName":"담당자","contactPhone":"01012345678",
-                                 "contactEmail":"contact@example.com","consents":[{"termId":1,"agreed":true}]}
+                                 "addressDetail":"101호","consents":[{"termId":1,"agreed":true}]}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON4000"));

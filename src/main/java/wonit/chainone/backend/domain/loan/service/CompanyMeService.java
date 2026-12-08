@@ -51,8 +51,7 @@ public class CompanyMeService {
                 : company.getAddress() + " " + company.getAddressDetail();
         return new MyInfo(
                 new MyCompany(company.getCompanyName(), company.getBusinessNumber(), company.getCeoName(),
-                        company.getIndustry() == null ? null : company.getIndustry().getLabel(), address,
-                        company.getContactEmail()),
+                        company.getIndustry() == null ? null : company.getIndustry().getLabel(), address),
                 consents(companyId),
                 new MyAccount(company.getLoginId(), "기업 회원", null, null),
                 fundRepository.findAccounts(companyId).stream().findFirst()

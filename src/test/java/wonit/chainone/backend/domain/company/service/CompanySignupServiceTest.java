@@ -78,8 +78,6 @@ class CompanySignupServiceTest {
         assertEquals(true, company.getSupplyChainRiskEmail());
         assertEquals(false, company.getSupplyChainRiskSms());
         assertFalse(company.getLocked());
-        assertEquals("담당자", company.getContactName());
-        assertEquals("contact@example.com", company.getContactEmail());
         assertEquals("서울특별시", company.getAddress());
 
         verify(companyTermRepository).saveAll(argThat(saved -> {
@@ -129,7 +127,7 @@ class CompanySignupServiceTest {
     void passwordConfirmationMustMatch() {
         CompanySignupRequest mismatched = new CompanySignupRequest("1234567890", "company1", "secret",
                 "different", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
-                "담당자", null, "01012345678", "contact@example.com", preferences(),
+                preferences(),
                 List.of(new TermConsentRequest(1L, true)), payout());
 
         GeneralException error = assertThrows(GeneralException.class, () -> service.signup(mismatched));
@@ -152,7 +150,7 @@ class CompanySignupServiceTest {
     void formattedBusinessNumberChecksExistingDigits() {
         CompanySignupRequest formatted = new CompanySignupRequest("123-45-67890", "company1", "secret",
                 "secret", "테스트 기업", "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
-                "담당자", null, "01012345678", "contact@example.com", preferences(),
+                preferences(),
                 List.of(new TermConsentRequest(1L, true)), payout());
         when(companyRepository.existsByBusinessNumber("1234567890")).thenReturn(true);
 
@@ -218,8 +216,8 @@ class CompanySignupServiceTest {
 
     private CompanySignupRequest request(List<TermConsentRequest> consents) {
         return new CompanySignupRequest("1234567890", "company1", "secret", "secret", "테스트 기업",
-                "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호", "담당자", null,
-                "01012345678", "contact@example.com", preferences(), consents, payout());
+                "대표자", Industry.AUTO_PARTS, "12345", "서울특별시", "101호",
+                preferences(), consents, payout());
     }
 
     private SignupPayoutAccount payout() {

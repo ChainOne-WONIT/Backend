@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -23,10 +22,6 @@ public record CompanySignupRequest(
         @NotBlank String postalCode,
         @NotBlank String address,
         @NotBlank String addressDetail,
-        @NotBlank String contactName,
-        String contactDepartmentPosition,
-        @NotBlank @Pattern(regexp = "010-?\\d{4}-?\\d{4}") String contactPhone,
-        @NotBlank @Email String contactEmail,
         @NotNull @Valid SignupNotificationPreferences notificationPreferences,
         @NotEmpty List<@Valid TermConsentRequest> consents,
         @NotNull @Valid SignupPayoutAccount payoutAccount

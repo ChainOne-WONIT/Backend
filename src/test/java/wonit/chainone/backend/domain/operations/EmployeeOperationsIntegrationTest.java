@@ -124,7 +124,7 @@ class EmployeeOperationsIntegrationTest {
                 .andExpect(jsonPath("$.result.address").value("서울"))
                 .andExpect(jsonPath("$.result.postalCode").value((Object) null))
                 .andExpect(jsonPath("$.result.addressDetail").value((Object) null))
-                .andExpect(jsonPath("$.result.contactEmail").value((Object) null))
+                .andExpect(jsonPath("$.result.contactEmail").doesNotExist())
                 .andExpect(jsonPath("$.result.notifications").value((Object) null))
                 .andExpect(jsonPath("$.result.terms[0].termId").value(30))
                 .andExpect(jsonPath("$.result.terms[0].agreed").value(true))
