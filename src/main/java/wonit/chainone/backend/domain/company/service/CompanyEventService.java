@@ -101,8 +101,9 @@ public class CompanyEventService {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
+        // 잠금을 기다리는 동안 배치가 경보를 해제했을 수 있으니, 잠근 뒤 다시 진행 중인지 확인한다
         Alert alert = alertRepository.findActiveByCompanyForUpdate(company.getId(), now, PageRequest.of(0, 1))
-                .stream().findFirst()
+                .stream().filter(candidate -> candidate.isActive(LocalDateTime.now())).findFirst()
                 .orElseGet(() -> alertRepository.save(Alert.builder()
                         .company(company).totalScore(BigDecimal.ZERO).build()));
         BigDecimal current = alert.getTotalScore() == null ? BigDecimal.ZERO : alert.getTotalScore();

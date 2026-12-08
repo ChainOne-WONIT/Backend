@@ -63,6 +63,7 @@ public class EmployeeRiskAlertService {
     static final List<String> VIEW_REASONS = List.of("승인 심사", "사후관리", "고객 문의 대응");
     static final List<String> IMMEDIATE_EVENTS = List.of("부도", "회생", "휴업", "폐업");
     private static final Pattern POINTS = Pattern.compile("\\s*\\(\\+(\\d+)\\)\\s*$");
+    private static final Pattern AI_SCORE = Pattern.compile("(\\d+)점");
 
     private final AlertRepository alertRepository;
     private final OrderNetworkRepository orderRepository;
@@ -139,6 +140,11 @@ public class EmployeeRiskAlertService {
 
     /** "상환 지연 12일 (+20)" → 상환 지연 신호 20점. 점수 표시가 없으면 종류별 가중치를 쓴다 */
     static Signal signal(String line) {
+        if (Alert.isAiReason(line)) {
+            Matcher score = AI_SCORE.matcher(line);
+            int points = score.find() ? Integer.parseInt(score.group(1)) : 0;
+            return new Signal("aiScore", label("aiScore"), line.trim(), points);
+        }
         String kind = line.startsWith("이벤트") ? "event"
                 : line.contains("상환") ? "repayDelay"
                 : line.contains("지급") || line.contains("대금") ? "payDelay"
@@ -167,6 +173,7 @@ public class EmployeeRiskAlertService {
             case "repayDelay" -> "상환 지연";
             case "orderDrop" -> "발주 급감";
             case "deliveryDelay" -> "납품 지연";
+            case "aiScore" -> "AI 위험 평가";
             default -> "이벤트";
         };
     }

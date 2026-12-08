@@ -144,6 +144,25 @@ class CompanyEventServiceTest {
     }
 
     @Test
+    void eventCreatesNewAlertWhenLockedAlertWasEndedMeanwhile() {
+        stubRegister();
+        Alert ended = Alert.builder().company(company).totalScore(new BigDecimal("50")).build();
+        ended.end(LocalDateTime.now().minusSeconds(1));
+        when(alerts.findActiveByCompanyForUpdate(eq(1L), any(LocalDateTime.class), any(Pageable.class)))
+                .thenReturn(List.of(ended));
+        when(alerts.save(any(Alert.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.register(new CompanyEventRequest(1L, CompanyEventType.TAX_ARREARS,
+                LocalDate.of(2026, 11, 30)), jwt);
+
+        ArgumentCaptor<Alert> created = ArgumentCaptor.forClass(Alert.class);
+        verify(alerts).save(created.capture());
+        assertEquals(0, new BigDecimal("30").compareTo(created.getValue().getTotalScore()));
+        assertEquals(0, new BigDecimal("50").compareTo(ended.getTotalScore()));
+        assertEquals(null, ended.getReasons());
+    }
+
+    @Test
     void immediateEventKeepsHigherScore() {
         stubRegister();
         Alert alert = Alert.builder().company(company).totalScore(new BigDecimal("80")).build();

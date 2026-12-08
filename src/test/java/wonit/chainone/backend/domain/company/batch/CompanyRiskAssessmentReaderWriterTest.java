@@ -102,7 +102,7 @@ class CompanyRiskAssessmentReaderWriterTest {
         assertEquals(1, active.size());
         assertEquals(alert.getId(), active.get(0).getId());
         assertEquals(0, new BigDecimal("60").compareTo(active.get(0).getTotalScore()));
-        assertEquals("이벤트: 부도 (2026-12-01)", active.get(0).getReasons());
+        assertEquals("이벤트: 부도 (2026-12-01)\nAI 위험 평가 60점", active.get(0).getReasons());
     }
 
     @Test

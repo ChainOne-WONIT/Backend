@@ -81,6 +81,7 @@ public class CompanyAlertService {
     /**
      * alert.reasons는 근거를 줄바꿈으로 이어 붙인 문자열이다.
      * 상환 지연은 금융거래정보 제공, 이벤트는 신용정보 제공에 상대가 동의한 경우만 보여준다.
+     * AI 위험 평가 점수는 등급과 같아 본인과 은행만 보므로 거래 상대에게는 보여주지 않는다.
      */
     static List<String> visibleReasons(String reasons, Set<String> agreedConsents) {
         if (reasons == null || reasons.isBlank()) {
@@ -89,6 +90,7 @@ public class CompanyAlertService {
         return Arrays.stream(reasons.split("\\R"))
                 .map(String::trim)
                 .filter(reason -> !reason.isEmpty())
+                .filter(reason -> !Alert.isAiReason(reason))
                 .filter(reason -> {
                     String required = requiredConsent(reason);
                     return required == null || agreedConsents.contains(required);

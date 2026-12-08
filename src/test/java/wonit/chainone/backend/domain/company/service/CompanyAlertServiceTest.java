@@ -113,6 +113,14 @@ class CompanyAlertServiceTest {
     }
 
     @Test
+    void hidesAiScoreReasonFromCounterparties() {
+        String reasons = "AI 위험 평가 73점\n대금 지급 지연 5일 (+10)";
+
+        assertEquals(List.of("대금 지급 지연 5일 (+10)"),
+                CompanyAlertService.visibleReasons(reasons, Set.of("FINANCIAL_INFO", "CREDIT_INFO")));
+    }
+
+    @Test
     void consentWithoutTypeCodeIsReadFromTermTitle() {
         when(orders.findCounterpartyIds(1L, CompanyAlertService.EXCLUDED_ORDER_STATUSES)).thenReturn(List.of(2L));
         when(alerts.findCurrentByCompanies(List.of(2L), NOW)).thenReturn(List.of());
