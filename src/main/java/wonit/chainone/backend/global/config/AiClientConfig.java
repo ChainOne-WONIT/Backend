@@ -4,6 +4,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -21,7 +22,10 @@ public class AiClientConfig {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.connectTimeout());
         requestFactory.setReadTimeout(properties.readTimeout());
-        builder.requestFactory(requestFactory).baseUrl(properties.baseUrl());
+        builder.requestFactory(requestFactory)
+                .baseUrl(properties.baseUrl())
+                .bufferContent((uri, method) -> HttpMethod.POST.equals(method)
+                        && properties.riskAssessmentPath().equals(uri.getPath()));
         if (!properties.token().isBlank()) {
             builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.token());
         }
