@@ -53,7 +53,7 @@ public class EmployeeCompanySignupService {
                 new SignupCheck("아이디 중복", company.duplicateLogin() ? "있음" : "없음", !company.duplicateLogin()));
         return new SignupApplicationDetailResponse(
                 companyId, company.createdAt(), company.status(), company.companyName(), businessNo, company.ceoName(),
-                company.industry(), null, company.address(), null, null, null, null, null, company.loginId(),
+                company.industry(), null, company.address(), null, company.loginId(),
                 companyRepository.findSignupTerms(companyId), null, checks);
     }
 

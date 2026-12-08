@@ -7,8 +7,7 @@ import wonit.chainone.backend.domain.company.enums.CompanyStatus;
 public record SignupApplicationDetailResponse(
         Long companyId, LocalDateTime createdAt, CompanyStatus status, String companyName,
         String businessNo, String ceoName, String industry, String postalCode, String address,
-        String addressDetail, String contactName, String contactDepartmentPosition,
-        String contactPhone, String contactEmail, String loginId, List<TermConsent> terms,
+        String addressDetail, String loginId, List<TermConsent> terms,
         NotificationPreferences notifications, List<SignupCheck> checks
 ) {
     public record TermConsent(Long termId, String termTitle, Boolean required, Boolean agreed) {

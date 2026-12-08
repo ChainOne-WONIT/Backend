@@ -88,8 +88,7 @@ public final class CompanyFundResponses {
     public record OrderLoanStatus(FundLoan loan, Available loanAvailable) {
     }
 
-    public record MyCompany(String name, String bizNo, String ceoName, String industry, String address,
-                            String email) {
+    public record MyCompany(String name, String bizNo, String ceoName, String industry, String address) {
     }
 
     /** key: terms · privacy · platformShare · financialInfo · creditInfo */

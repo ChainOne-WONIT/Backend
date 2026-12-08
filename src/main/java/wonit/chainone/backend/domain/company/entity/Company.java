@@ -68,18 +68,6 @@ public class Company extends BaseEntity {
     @Column(name = "address_detail")
     private String addressDetail;
 
-    @Column(name = "contact_name")
-    private String contactName;
-
-    @Column(name = "contact_department_position")
-    private String contactDepartmentPosition;
-
-    @Column(name = "contact_phone")
-    private String contactPhone;
-
-    @Column(name = "contact_email")
-    private String contactEmail;
-
     @Column(name = "order_progress_email")
     private Boolean orderProgressEmail;
 
@@ -123,10 +111,6 @@ public class Company extends BaseEntity {
             String address,
             String postalCode,
             String addressDetail,
-            String contactName,
-            String contactDepartmentPosition,
-            String contactPhone,
-            String contactEmail,
             Boolean orderProgressEmail,
             Boolean orderProgressSms,
             Boolean supplyChainRiskEmail,
@@ -151,10 +135,6 @@ public class Company extends BaseEntity {
         this.address = address;
         this.postalCode = postalCode;
         this.addressDetail = addressDetail;
-        this.contactName = contactName;
-        this.contactDepartmentPosition = contactDepartmentPosition;
-        this.contactPhone = contactPhone;
-        this.contactEmail = contactEmail;
         this.orderProgressEmail = orderProgressEmail;
         this.orderProgressSms = orderProgressSms;
         this.supplyChainRiskEmail = supplyChainRiskEmail;
