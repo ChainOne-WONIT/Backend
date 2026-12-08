@@ -49,6 +49,16 @@ public class Alert extends BaseEntity {
         return endAt == null || endAt.isAfter(now);
     }
 
+    /** AI 위험평가 배치가 새 점수로 바꾼다. 근거는 그대로 둔다 */
+    public void changeScore(BigDecimal newScore) {
+        this.totalScore = newScore;
+    }
+
+    /** 경보를 해제한다. 이 시각부터 진행 중인 경보가 아니다 */
+    public void end(LocalDateTime endedAt) {
+        this.endAt = endedAt;
+    }
+
     // 이벤트 신호 등을 경보 점수에 반영한다. 점수는 newScore로 바꾸고 사유는 줄을 바꿔 덧붙인다
     public void applySignal(BigDecimal newScore, String reason) {
         this.totalScore = newScore;

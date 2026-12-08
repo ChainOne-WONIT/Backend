@@ -30,7 +30,11 @@ public record ReviewApplicationDetailResponse(
 ) {
     public record AccountInfo(String bankCode, String accountCode) { }
     public record Check(String label, Boolean ok, String source) { }
-    public record GradeInfo(BigDecimal defaultProbability, GradeStatus gradeStatus,
+    /**
+     * gradeStatus와 score는 AI 위험평가 점수(0~100)로 정한다. stableBelow(주의 기준)·excludeFrom(위험 기준)도 점수 기준이다.
+     * defaultProbability와 explanation은 신청 때 남은 등급 기록에서 가져오고, 기록이 없으면 null이다.
+     */
+    public record GradeInfo(BigDecimal defaultProbability, GradeStatus gradeStatus, Integer score,
                             String explanation, List<Factor> factors,
                             int stableBelow, int excludeFrom) { }
     public record Factor(String text, BigDecimal delta) { }

@@ -60,6 +60,7 @@ class CreditInfoServiceTest {
     @Test
     void returnsLatestCreditInfoWithLatestGrade() {
         Company company = company(4L, "동진산업(주)");
+        company.updateAlertCode(75); // 등급은 AI 위험평가 점수로 정한다: 70점 이상 → EXCLUDED(위험)
         CreditInfo creditInfo = creditInfo(41L, company, false, true, false, false,
                 new BigDecimal("3400000000"), new BigDecimal("1000000000"));
         when(creditInfoRepository.searchLatest(false, false, false)).thenReturn(List.of(creditInfo));
@@ -177,6 +178,7 @@ class CreditInfoServiceTest {
     @Test
     void updateAddsNewRowKeepingUnsentValuesAndWritesLog() {
         Company company = company(4L, "동진산업(주)");
+        company.updateAlertCode(75); // 등급은 AI 위험평가 점수로 정한다: 70점 이상 → EXCLUDED(위험)
         Employee employee = employee(7L);
         CreditInfo previous = creditInfo(41L, company, false, false, false, false,
                 new BigDecimal("3400000000"), new BigDecimal("1000000000"));

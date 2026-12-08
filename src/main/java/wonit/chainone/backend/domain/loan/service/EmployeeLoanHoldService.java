@@ -1,14 +1,11 @@
 package wonit.chainone.backend.domain.loan.service;
 
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
-import wonit.chainone.backend.domain.credit.entity.Grade;
-import wonit.chainone.backend.domain.credit.repository.GradeRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.service.EmployeeResolver;
 import wonit.chainone.backend.domain.loan.dto.response.LoanDetailResponse;
@@ -32,7 +29,6 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @RequiredArgsConstructor
 public class EmployeeLoanHoldService {
     private final LoanRepository loanRepository;
-    private final GradeRepository gradeRepository;
     private final LogRepository logRepository;
     private final EmployeeResolver employeeResolver;
     private final OrderRepository orderRepository;
@@ -61,8 +57,6 @@ public class EmployeeLoanHoldService {
                 .employee(employee)
                 .build());
         Loan detail = loanRepository.findDetailById(loanId).orElse(loan);
-        Grade grade = gradeRepository.findLatestByCompanyIds(List.of(supplier.getId()))
-                .stream().findFirst().orElse(null);
-        return LoanDetailResponse.of(detail, order, supplier, grade);
+        return LoanDetailResponse.of(detail, order, supplier);
     }
 }

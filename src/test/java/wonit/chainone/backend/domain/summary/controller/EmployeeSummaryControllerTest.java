@@ -67,7 +67,7 @@ class EmployeeSummaryControllerTest {
         mockMvc.perform(get("/api/v1/employees/summary/loan")
                         .header("Authorization", bearer("EMPLOYEE", "ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result.counts.cautionCompanies").value(1))
+                .andExpect(jsonPath("$.result.counts.dangerCompanies").value(1))
                 .andExpect(jsonPath("$.result.product.loanBalanceSum").value(2130000000L));
     }
 

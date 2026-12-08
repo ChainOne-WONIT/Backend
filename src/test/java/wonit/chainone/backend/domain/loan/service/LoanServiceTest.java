@@ -12,7 +12,6 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -29,11 +28,8 @@ import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.credit.entity.CreditLimit;
-import wonit.chainone.backend.domain.credit.entity.Grade;
 import wonit.chainone.backend.domain.credit.entity.LimitApplication;
 import wonit.chainone.backend.domain.credit.enums.GradeStatus;
-import wonit.chainone.backend.domain.credit.enums.GradeTriggerType;
-import wonit.chainone.backend.domain.credit.repository.GradeRepository;
 import wonit.chainone.backend.domain.employee.entity.Employee;
 import wonit.chainone.backend.domain.employee.repository.EmployeeRepository;
 import wonit.chainone.backend.domain.loan.dto.response.LoanDetailResponse;
@@ -54,7 +50,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 @ExtendWith(MockitoExtension.class)
 class LoanServiceTest {
     @Mock LoanRepository loanRepository;
-    @Mock GradeRepository gradeRepository;
+
     @Mock EmployeeRepository employeeRepository;
     @Mock LogRepository logRepository;
     @Mock OrderRepository orderRepository;
@@ -109,19 +105,13 @@ class LoanServiceTest {
     }
 
     @Test
-    void detailWritesViewLogAndReturnsLoanWithLatestGrade() {
+    void detailWritesViewLogAndReturnsLoanWithGradeFromRiskScore() {
         Loan loan = loan(14L, LoanStatus.REQUESTED);
         Employee employee = employee(7L, "이도윤");
         when(loanRepository.findDetailById(14L)).thenReturn(Optional.of(loan));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee));
         stubDetailLookups();
-        when(gradeRepository.findLatestByCompanyIds(List.of(902L))).thenReturn(List.of(Grade.builder()
-                .company(supplier)
-                .gradeStatus(GradeStatus.WATCH)
-                .defaultProbability(new BigDecimal("0.053"))
-                .calculatedAt(LocalDateTime.of(2026, 11, 1, 9, 0))
-                .triggerType(GradeTriggerType.MONTHLY)
-                .build()));
+        supplier.updateAlertCode(55); // 등급은 AI 위험평가 점수로 정한다: 40~69점 → WATCH(주의)
 
         LoanDetailResponse response = service.getLoan(14L, 7L, " 승인 심사 ");
 
@@ -149,12 +139,11 @@ class LoanServiceTest {
     }
 
     @Test
-    void detailWithoutGradeReturnsNullGrade() {
+    void detailWithoutRiskScoreReturnsNullGrade() {
         Loan loan = loan(14L, LoanStatus.EXECUTED);
         when(loanRepository.findDetailById(14L)).thenReturn(Optional.of(loan));
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(employee(7L, "이도윤")));
         stubDetailLookups();
-        when(gradeRepository.findLatestByCompanyIds(List.of(902L))).thenReturn(List.of());
 
         assertNull(service.getLoan(14L, 7L, "사후관리").gradeStatus());
     }

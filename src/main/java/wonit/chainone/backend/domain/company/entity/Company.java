@@ -104,8 +104,9 @@ public class Company extends BaseEntity {
     @Column(name = "report_code")
     private String reportCode;
 
+    /** AI 위험평가 점수(0~100). 배치가 갱신하고, 경보와 신용위험 등급을 이 점수로 판단합니다. 평가 전이면 null */
     @Column(name = "alert_code")
-    private String alertCode;
+    private Integer alertCode;
 
     @Builder
     public Company(
@@ -135,7 +136,7 @@ public class Company extends BaseEntity {
             String stockCode,
             String phone,
             String reportCode,
-            String alertCode
+            Integer alertCode
     ) {
         this.businessNumber = businessNumber;
         this.loginId = loginId;
@@ -170,8 +171,8 @@ public class Company extends BaseEntity {
         this.password = encodedPassword;
     }
 
-    /** 경보 단계 번호(AlertStage.code)로 alert_code를 갱신합니다. 컬럼이 문자열이라 숫자를 문자열로 저장합니다. */
-    public void updateAlertCode(int alertCode) {
-        this.alertCode = String.valueOf(alertCode);
+    /** AI 위험평가 점수(0~100)로 alert_code를 갱신합니다. */
+    public void updateAlertCode(int score) {
+        this.alertCode = score;
     }
 }

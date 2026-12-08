@@ -41,7 +41,7 @@ public final class RiskAlertResponses {
             String industry,
             List<Signal> signals,
             int score,
-            /** 관심 / 주의 / 경보 */
+            /** 주의 / 위험 */
             String stage,
             /** 부도·회생 신청·휴폐업 이벤트로 바로 경보가 된 경우 그 근거 */
             String immediate,
@@ -52,13 +52,14 @@ public final class RiskAlertResponses {
     ) {
     }
 
-    public record Stages(int watch, int caution, int alert) {
+    /** 단계 기준 점수: 주의 이상이면 경보, 위험 이상이면 위험 단계 */
+    public record Stages(int caution, int danger) {
     }
 
     public record Weights(int payDelay, int repayDelay, int orderDrop, int deliveryDelay, int event) {
     }
 
-    public record Stats(long alertCompanies, long cautionOrAbove, long newSignalsThisWeek, long actionsDone) {
+    public record Stats(long alertCompanies, long danger, long newSignalsThisWeek, long actionsDone) {
     }
 
     public record RiskAlertList(Stats stats, Stages stages, Weights weights, List<RiskAlert> alerts) {

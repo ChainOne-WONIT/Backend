@@ -21,6 +21,7 @@ import wonit.chainone.backend.domain.company.dto.response.CreditInfoLogResponse;
 import wonit.chainone.backend.domain.company.dto.response.CreditInfoResponse;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.entity.CreditInfo;
+import wonit.chainone.backend.domain.company.enums.AlertStage;
 import wonit.chainone.backend.domain.company.exception.CreditInfoErrorCode;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 import wonit.chainone.backend.domain.trade.repository.CreditInfoRepository;
@@ -74,8 +75,8 @@ public class CreditInfoService {
                 .filter(creditInfo -> companies.containsKey(creditInfo.getCompanyId()))
                 .filter(creditInfo -> nameFilter == null || companies.get(creditInfo.getCompanyId())
                         .getCompanyName().toLowerCase(Locale.ROOT).contains(nameFilter.toLowerCase(Locale.ROOT)))
-                .filter(creditInfo -> gradeFilter == null || (latestGrades.get(creditInfo.getCompanyId()) != null
-                        && latestGrades.get(creditInfo.getCompanyId()).getGradeStatus() == gradeFilter))
+                .filter(creditInfo -> gradeFilter == null
+                        || AlertStage.gradeOf(companies.get(creditInfo.getCompanyId()).getAlertCode()) == gradeFilter)
                 .map(creditInfo -> CreditInfoResponse.of(creditInfo,
                         companies.get(creditInfo.getCompanyId()), latestGrades.get(creditInfo.getCompanyId())))
                 .toList();

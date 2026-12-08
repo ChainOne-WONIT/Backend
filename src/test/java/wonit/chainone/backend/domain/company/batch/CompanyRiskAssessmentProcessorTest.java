@@ -17,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import wonit.chainone.backend.domain.company.client.AiRiskAssessmentClient;
 import wonit.chainone.backend.domain.company.client.RiskAssessmentException;
-import wonit.chainone.backend.domain.company.enums.AlertStage;
 
 @ExtendWith(MockitoExtension.class)
 class CompanyRiskAssessmentProcessorTest {
@@ -33,19 +32,25 @@ class CompanyRiskAssessmentProcessorTest {
     }
 
     @Test
-    void convertsRiskScoreToAlertStage() {
+    void roundsRiskScoreToInteger() {
         when(aiClient.assess(12L, "005930")).thenReturn(new BigDecimal("37.42"));
 
         RiskAssessmentResult result = processor.process(TARGET);
 
-        assertEquals(new RiskAssessmentResult(12L, new BigDecimal("37.42"), AlertStage.NORMAL), result);
+        assertEquals(new RiskAssessmentResult(12L, 37), result);
     }
 
     @Test
-    void scoreOnThresholdBelongsToHigherStage() {
-        when(aiClient.assess(12L, "005930")).thenReturn(new BigDecimal("50.00"));
+    void roundsHalfUpAtFirstDecimal() {
+        when(aiClient.assess(12L, "005930")).thenReturn(new BigDecimal("39.5"));
 
-        assertEquals(AlertStage.CAUTION, processor.process(TARGET).stage());
+        assertEquals(40, processor.process(TARGET).score());
+    }
+
+    @Test
+    void clampsScoreToZeroToHundred() {
+        assertEquals(100, RiskAssessmentResult.of(12L, new BigDecimal("130.2")).score());
+        assertEquals(0, RiskAssessmentResult.of(12L, new BigDecimal("-3")).score());
     }
 
     @Test

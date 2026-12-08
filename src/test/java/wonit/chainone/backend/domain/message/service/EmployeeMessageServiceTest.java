@@ -113,7 +113,7 @@ class EmployeeMessageServiceTest {
         Loan overdue = loan(16L, LocalDateTime.of(2026, 11, 24, 9, 0));
         when(loans.findPendingApproval(any(Pageable.class))).thenReturn(List.of(pending));
         when(loans.findByStatus(eq(LoanStatus.OVERDUE), any(Pageable.class))).thenReturn(List.of(overdueRead, overdue));
-        Alert alert = Alert.builder().company(dongjin).totalScore(new BigDecimal("62.00")).reasons("지급 지연").build();
+        Alert alert = Alert.builder().company(dongjin).totalScore(new BigDecimal("72.00")).reasons("지급 지연").build();
         ReflectionTestUtils.setField(alert, "id", 5L);
         ReflectionTestUtils.setField(alert, "createdAt", LocalDateTime.of(2026, 11, 25, 9, 0));
         when(alerts.findActivePreview(any(LocalDateTime.class), any(Pageable.class))).thenReturn(List.of(alert));
@@ -125,9 +125,9 @@ class EmployeeMessageServiceTest {
                 result.stream().map(EmployeeMessageResponse::messageId).toList());
         EmployeeMessageResponse alertMessage = result.getFirst();
         assertTrue(alertMessage.urgent());
-        assertEquals("리스크 경보", alertMessage.tag());
+        assertEquals("리스크 위험", alertMessage.tag());
         assertEquals("동진산업(주)", alertMessage.title());
-        assertEquals("62점 · 지급 지연", alertMessage.detail());
+        assertEquals("72점 · 지급 지연", alertMessage.detail());
         assertEquals("/bank/loan/alerts/5", alertMessage.to());
         assertTrue(result.get(1).readOnOpen());
         assertEquals("/bank/loan/loans/14", result.getLast().to());

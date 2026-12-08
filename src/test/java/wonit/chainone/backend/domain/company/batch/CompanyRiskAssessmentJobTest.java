@@ -1,6 +1,7 @@
 package wonit.chainone.backend.domain.company.batch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,7 @@ import wonit.chainone.backend.domain.company.client.AiRiskAssessmentClient;
 import wonit.chainone.backend.domain.company.client.RiskAssessmentException;
 import wonit.chainone.backend.domain.company.entity.Company;
 import wonit.chainone.backend.domain.company.enums.CompanyStatus;
+import wonit.chainone.backend.domain.company.repository.AlertRepository;
 import wonit.chainone.backend.domain.company.repository.CompanyRepository;
 
 /** Reader → Processor → Writer가 실제 Job으로 묶여 돌 때의 동작을 확인합니다. AI 서버만 가짜로 바꿉니다. */
@@ -43,15 +45,17 @@ class CompanyRiskAssessmentJobTest {
     @Autowired JobOperator jobOperator;
     @Autowired @Qualifier("companyRiskAssessmentJob") Job job;
     @Autowired CompanyRepository companyRepository;
+    @Autowired AlertRepository alertRepository;
     @MockitoBean AiRiskAssessmentClient aiClient;
 
     @AfterEach
     void tearDown() {
+        alertRepository.deleteAll();
         companyRepository.deleteAll();
     }
 
     @Test
-    void savesStageCodeFromRiskScoreAndKeepsValueOfFailedOne() throws Exception {
+    void savesRoundedScoreAndKeepsValueOfFailedOne() throws Exception {
         Long first = company("100", CompanyStatus.APPROVED, "005930");
         Long failed = company("200", CompanyStatus.APPROVED, "000660");
         Long pending = company("300", CompanyStatus.PENDING, "035720");
@@ -69,11 +73,13 @@ class CompanyRiskAssessmentJobTest {
         assertEquals(3, step.getReadCount());
         assertEquals(2, step.getWriteCount());
         assertEquals(1, step.getFilterCount());
-        assertEquals("1", alertCode(first));    // 42.10 → 관심
-        assertEquals("0", alertCode(failed));   // 실패 → 기존 값 유지
-        assertEquals("0", alertCode(pending));  // 승인 전 → 대상 아님
-        assertEquals("0", alertCode(unlisted)); // 종목코드 없음 → 대상 아님
-        assertEquals("3", alertCode(third));    // 61.5 → 경보
+        assertEquals(42, alertCode(first));  // 42.10 → 42
+        assertNull(alertCode(failed));       // 실패 → 기존 값 유지
+        assertNull(alertCode(pending));      // 승인 전 → 대상 아님
+        assertNull(alertCode(unlisted));     // 종목코드 없음 → 대상 아님
+        assertEquals(62, alertCode(third));  // 61.5 → 62
+        // 주의 기준(40점) 이상인 두 기업에 경보가 생깁니다.
+        assertEquals(2, alertRepository.count());
         verify(aiClient, never()).assess(eq(pending), any());
         verify(aiClient, never()).assess(eq(unlisted), any());
         // 종목코드가 없어 빠진 승인 기업 수가 실행 이력에 남습니다.
@@ -90,7 +96,7 @@ class CompanyRiskAssessmentJobTest {
 
         // 기업별로 건너뛰면 아무것도 갱신되지 않은 채 COMPLETED로 끝나므로, 규격 불일치는 Job을 실패시킵니다.
         assertEquals(BatchStatus.FAILED, execution.getStatus());
-        assertEquals("0", alertCode(first));
+        assertNull(alertCode(first));
     }
 
     @Test
@@ -105,8 +111,9 @@ class CompanyRiskAssessmentJobTest {
 
         assertEquals(BatchStatus.FAILED, execution.getStatus());
         // 같은 chunk 안에서 실패했으므로 chunk 전체가 롤백되어 앞 기업도 기존 값이 남습니다.
-        assertEquals("0", alertCode(first));
-        assertEquals("0", alertCode(second));
+        assertNull(alertCode(first));
+        assertNull(alertCode(second));
+        assertEquals(0, alertRepository.count());
     }
 
     private JobExecution run() throws Exception {
@@ -119,10 +126,10 @@ class CompanyRiskAssessmentJobTest {
     private Long company(String number, CompanyStatus status, String stockCode) {
         return companyRepository.save(Company.builder().businessNumber(number).loginId("login" + number)
                 .password("pw").companyName("기업" + number).status(status).stockCode(stockCode)
-                .alertCode("0").build()).getId();
+                .build()).getId();
     }
 
-    private String alertCode(Long companyId) {
+    private Integer alertCode(Long companyId) {
         return companyRepository.findById(companyId).orElseThrow().getAlertCode();
     }
 }
