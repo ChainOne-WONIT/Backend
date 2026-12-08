@@ -42,7 +42,7 @@ import wonit.chainone.backend.global.exception.GeneralException;
 
 /**
  * 알림은 테이블에 저장하지 않고 조회할 때 만든다. 로그인한 직원 역할에 맞는 알림만 돌려준다.
- * - 심사: 한도 신청 심사 대기·신보 결과 입력 대기
+ * - 심사: 한도 신청 심사 대기·신보 심사 중
  * - 여신: 리스크 경보, 대출 승인 대기, 대출 상환 지연
  * - 운영: 기업 가입 승인 대기
  * 처리할 일이 있는 알림(심사·승인·경보·가입)은 그 건을 처리하면 빠진다.
@@ -96,9 +96,9 @@ public class EmployeeMessageService {
             boolean guarantee = application.getStatus() == LimitApplicationStatus.PENDING_GUARANTEE;
             messages.add(new EmployeeMessageResponse(
                     REVIEW + "-" + application.getId(), application.getCreatedAt(),
-                    guarantee ? "신보 결과 입력" : "심사 대기", false,
+                    guarantee ? "신보 심사 중" : "심사 대기", false,
                     application.getApplicationNumber() + " " + application.getSupplierCompany().getCompanyName(),
-                    guarantee ? "한도 신청 · 신보 승인 결과 입력 대기" : "한도 신청 심사 대기",
+                    guarantee ? "한도 신청 · 신보 심사 중" : "한도 신청 심사 대기",
                     "/bank/review/applications/" + application.getId(), false));
         }
         return messages;

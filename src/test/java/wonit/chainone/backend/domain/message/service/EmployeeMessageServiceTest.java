@@ -97,7 +97,8 @@ class EmployeeMessageServiceTest {
         assertEquals("LA-31 동진산업(주)", review.title());
         assertEquals("/bank/review/applications/31", review.to());
         assertFalse(review.readOnOpen());
-        assertEquals("신보 결과 입력", result.getLast().tag());
+        assertEquals("신보 심사 중", result.getLast().tag());
+        assertEquals("한도 신청 · 신보 심사 중", result.getLast().detail());
         verifyNoInteractions(loans, alerts, messageLogs);
     }
 
