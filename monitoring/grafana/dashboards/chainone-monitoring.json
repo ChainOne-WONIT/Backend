@@ -1,0 +1,842 @@
+{
+  "uid": "chainone-monitoring",
+  "title": "ChainOne 백엔드 모니터링",
+  "tags": [
+    "chainone"
+  ],
+  "timezone": "Asia/Seoul",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "category",
+        "label": "구분",
+        "type": "custom",
+        "query": "전체,조회,처리",
+        "current": {
+          "text": "전체",
+          "value": "전체"
+        },
+        "options": [
+          {
+            "text": "전체",
+            "value": "전체",
+            "selected": true
+          },
+          {
+            "text": "조회",
+            "value": "조회",
+            "selected": false
+          },
+          {
+            "text": "처리",
+            "value": "처리",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "employee",
+        "label": "직원",
+        "type": "query",
+        "datasource": {
+          "type": "mysql",
+          "uid": "chainone-logdb"
+        },
+        "query": "SELECT id AS __value, CONCAT(name, ' (', employee_no, ')') AS __text FROM employee ORDER BY name, employee_no",
+        "definition": "SELECT id AS __value, CONCAT(name, ' (', employee_no, ')') AS __text FROM employee ORDER BY name, employee_no",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "직원 조회·처리 기록 (log 테이블)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "조회 건수",
+      "type": "stat",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS value FROM log l WHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND l.action_type = 'VIEW_EVALUATION' AND l.employee_id IN (${employee})"
+        }
+      ],
+      "description": "심사·대출·경보 상세 조회 (조회 사유 기록)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "처리 건수",
+      "type": "stat",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS value FROM log l WHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND l.action_type <> 'VIEW_EVALUATION' AND l.employee_id IN (${employee})"
+        }
+      ],
+      "description": "승인·반려·보류·조치 등",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "실패 기록 (권한 거부·충돌)",
+      "type": "stat",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS value FROM log l WHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND l.outcome <> 'SUCCESS' AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})"
+        }
+      ],
+      "description": "outcome이 ACCESS_DENIED 또는 CONFLICT인 기록",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "활동 직원 수",
+      "type": "stat",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(DISTINCT l.employee_id) AS value FROM log l WHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})"
+        }
+      ],
+      "description": "기간 내 조회·처리 기록이 있는 직원",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "title": "시간대별 조회·처리 건수",
+      "type": "timeseries",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT FLOOR(UNIX_TIMESTAMP(CONVERT_TZ(l.created_at, '+09:00', '+00:00')) / ($__interval_ms / 1000)) * ($__interval_ms / 1000) AS time, CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END AS metric, COUNT(*) AS value\nFROM log l\nWHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "처리 종류별 건수",
+      "type": "barchart",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT CASE l.action_type\n  WHEN 'VIEW_EVALUATION' THEN '상세 조회'\n  WHEN 'APPROVE' THEN '승인'\n  WHEN 'REJECT' THEN '반려'\n  WHEN 'HOLD_LOAN' THEN '대출 보류'\n  WHEN 'SEND_GUARANTEE' THEN '신보 자료 송부'\n  WHEN 'ALERT_ACTION' THEN '경보 조치'\n  WHEN 'REGISTER_EVENT' THEN '이벤트 등록'\n  WHEN 'UPDATE_CREDIT_INFO' THEN '심사 정보 수정'\n  WHEN 'SIGNUP_APPROVE' THEN '가입 승인'\n  WHEN 'SIGNUP_REJECT' THEN '가입 반려'\n  ELSE l.action_type END AS 종류, COUNT(*) AS 건수\nFROM log l\nWHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})\nGROUP BY 1\nORDER BY 2 DESC"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "xTickLabelRotation": 0,
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "직원별 조회·처리 건수",
+      "type": "table",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT e.name AS 직원, e.role AS 역할,\n  SUM(l.action_type = 'VIEW_EVALUATION') AS 조회,\n  SUM(l.action_type <> 'VIEW_EVALUATION') AS 처리,\n  SUM(l.outcome <> 'SUCCESS') AS 실패,\n  MAX(CONVERT_TZ(l.created_at, '+09:00', '+00:00')) AS 마지막_기록\nFROM log l JOIN employee e ON e.id = l.employee_id\nWHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})\nGROUP BY e.id, e.name, e.role\nORDER BY 조회 + 처리 DESC"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "최근 조회·처리 기록",
+      "type": "table",
+      "datasource": {
+        "type": "mysql",
+        "uid": "chainone-logdb"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 13,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "chainone-logdb"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT CONVERT_TZ(l.created_at, '+09:00', '+00:00') AS 일시, e.name AS 직원, CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END AS 구분, CASE l.action_type\n  WHEN 'VIEW_EVALUATION' THEN '상세 조회'\n  WHEN 'APPROVE' THEN '승인'\n  WHEN 'REJECT' THEN '반려'\n  WHEN 'HOLD_LOAN' THEN '대출 보류'\n  WHEN 'SEND_GUARANTEE' THEN '신보 자료 송부'\n  WHEN 'ALERT_ACTION' THEN '경보 조치'\n  WHEN 'REGISTER_EVENT' THEN '이벤트 등록'\n  WHEN 'UPDATE_CREDIT_INFO' THEN '심사 정보 수정'\n  WHEN 'SIGNUP_APPROVE' THEN '가입 승인'\n  WHEN 'SIGNUP_REJECT' THEN '가입 반려'\n  ELSE l.action_type END AS 내용,\n  l.outcome AS 결과, TRIM(CONCAT_WS(' ', l.target_id, c.company_name)) AS 대상, l.reason AS 사유\nFROM log l\nJOIN employee e ON e.id = l.employee_id\nLEFT JOIN company c ON c.id = l.company_id\nWHERE l.action_type NOT IN ('NOTICE','READ_MESSAGE') AND l.created_at BETWEEN CONVERT_TZ(FROM_UNIXTIME($__unixEpochFrom()), '+00:00', '+09:00') AND CONVERT_TZ(FROM_UNIXTIME($__unixEpochTo()), '+00:00', '+09:00') AND ('${category}' = '전체' OR CASE WHEN l.action_type = 'VIEW_EVALUATION' THEN '조회' ELSE '처리' END = '${category}') AND l.employee_id IN (${employee})\nORDER BY l.created_at DESC, l.id DESC\nLIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "결과"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "SUCCESS": {
+                        "color": "green",
+                        "text": "성공"
+                      },
+                      "ACCESS_DENIED": {
+                        "color": "red",
+                        "text": "권한 거부"
+                      },
+                      "CONFLICT": {
+                        "color": "orange",
+                        "text": "충돌"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "API 서버 (Prometheus)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "title": "서버 상태",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"chainone-backend\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "실시간 조회·처리 (최근 1시간)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 23,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (category) (increase(chainone_employee_actions_total[1h]))",
+          "legendFormat": "{{category}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "log 테이블에 저장될 때 함께 올라가는 지표 (서버 재시작 시 0부터)",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 13,
+      "title": "에러율 (5xx / 4xx)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"chainone-backend\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"chainone-backend\"}[5m])), 1e-9)",
+          "legendFormat": "5xx",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"chainone-backend\",status=~\"4..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"chainone-backend\"}[5m])), 1e-9)",
+          "legendFormat": "4xx",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 14,
+      "title": "API별 요청 수 (초당)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{job=\"chainone-backend\",uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "legendFormat": "{{method}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "title": "API별 p95 응답 시간",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{job=\"chainone-backend\",uri!~\"/actuator.*\"}[$__rate_interval])))",
+          "legendFormat": "{{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "title": "에러 응답 (상태 코드별)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (status, uri) (rate(http_server_requests_seconds_count{job=\"chainone-backend\",status=~\"[45]..\",uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "legendFormat": "{{status}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "title": "JVM 힙 메모리",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(jvm_memory_used_bytes{job=\"chainone-backend\",area=\"heap\"})",
+          "legendFormat": "사용"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(jvm_memory_max_bytes{job=\"chainone-backend\",area=\"heap\"})",
+          "legendFormat": "최대"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "title": "DB 커넥션 풀 (Hikari)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "hikaricp_connections_active{job=\"chainone-backend\"}",
+          "legendFormat": "사용 중 {{pool}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "hikaricp_connections_pending{job=\"chainone-backend\"}",
+          "legendFormat": "대기 {{pool}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
